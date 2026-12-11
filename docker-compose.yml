@@ -1,0 +1,29 @@
+# Optional dev infra. NOT required for local development on machines
+# without Docker — the service falls back to pglite (WASM Postgres)
+# automatically when DATABASE_URL is unset.
+#
+# Use this compose file on a Linux dev box, the droplet, or any machine
+# with Docker Desktop installed:
+#   docker compose up -d
+#   export DATABASE_URL=postgres://aics:aics@localhost:5432/aics
+#   npm run db:migrate
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: aics
+      POSTGRES_PASSWORD: aics
+      POSTGRES_DB: aics
+    ports:
+      - "5432:5432"
+    volumes:
+      - aics_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aics"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  aics_pg_data:

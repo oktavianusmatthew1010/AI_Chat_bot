@@ -1,0 +1,9 @@
+{
+  "_note": "Deterministic identity/KYC checklist for PH. Every item is code-verified in src/kyc/engine.ts against BO data — the LLM never decides pass/fail. 'required' items must all pass for identity to be verified.",
+  "items": [
+    { "id": "member_exists", "required": true, "desc": "BO returned a member for the claimed username" },
+    { "id": "status_active", "required": true, "desc": "member.status is in the active set (env BO_PH_ACTIVE_STATUSES)" },
+    { "id": "identifier_match", "required": true, "desc": "claimed phone OR email equals the BO record value" },
+    { "id": "not_fraud_flagged", "required": false, "desc": "member not on the risk watchlist (stubbed until captured)" }
+  ]
+}

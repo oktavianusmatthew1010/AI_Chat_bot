@@ -1,0 +1,26 @@
+{
+  "markets": [
+    {
+      "code": "PH",
+      "name": "Philippines",
+      "default_lang": "en",
+      "livechat_license_id": null,
+      "default_group_id": 1,
+      "payment_methods": [
+        { "name": "GCash", "aliases": ["g-cash", "g cash"] },
+        { "name": "PayMaya", "aliases": ["maya", "pay maya"] }
+      ],
+      "other_brands": ["Phlwin", "Bet88", "Jilibet", "747Live", "BetSo88", "Lucky Cola", "LuckyCola", "OKBet", "Milyon88", "Taya365", "Hawkplay", "Peso88", "Panaloko", "Rich9", "BingoPlus", "ArenaPlus", "Casino Plus", "Okada", "22bet", "1xbet", "Stake.com", "BK8", "Megapanalo", "Winzir", "Nustar", "Lodibet", "Panalo365", "PhDream", "Tayabet", "Jili777", "Bet365"],
+      "mobile_format": { "pattern": "^(09|639)\\d{9}$", "hint": "an 11-digit number starting with 09" },
+      "brands": [
+        {
+          "code": "ph-stub-1",
+          "name": "PH Brand (placeholder)",
+          "public_url": "https://example.invalid",
+          "livechat_group_id": 1,
+          "voice_pack_code": "ph-taglish-v1"
+        }
+      ]
+    }
+  ]
+}

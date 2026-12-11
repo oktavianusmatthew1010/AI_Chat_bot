@@ -1,0 +1,15 @@
+{
+  "_comment": "Promotions/events whose reward status a human checks in a tool the bot can't reach (no BO endpoint). A customer naming one gets a username ask, then a handoff that carries agentNote for the teammate. Add an event here — no pipeline change needed. match = case-insensitive regex tested on the customer's raw and English text.",
+  "events": [
+    {
+      "id": "coin_catch",
+      "match": "\\bcoin\\s*-?\\s*catch(?:er|ing)?\\b",
+      "topic": { "en": "Coin Catch reward", "tl": "Coin Catch reward" },
+      "ask": {
+        "en": "Thanks for joining our Coin Catch event! 😊 To check your entry and when your reward will be credited, may I kindly request your username?",
+        "tl": "Salamat po sa pagsali sa aming Coin Catch event! 😊 Para po ma-check ang inyong entry at kung kailan ma-credit ang inyong reward, maaari ko po bang hingin ang inyong username?"
+      },
+      "agentNote": "COIN CATCH (Telegram event) SOP: 1) Check the member's participation in the Event Control Panel. 2) If found, check the entry time in the tracker to determine the reward-crediting schedule. 3) The username in the tracker must EXACTLY match the member's username before giving any reward information."
+    }
+  ]
+}

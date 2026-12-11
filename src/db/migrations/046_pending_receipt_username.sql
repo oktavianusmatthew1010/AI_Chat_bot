@@ -1,0 +1,12 @@
+-- The receipt-confirmation gate (processInbound's "0a") hands a confirmed
+-- receipt straight to a human the moment the customer replies YES to the
+-- read-back (see receipt-confirmed in pipeline/index.ts) — a deliberate
+-- owner decision (2026-09-15) so the AI never loops back into re-asking for
+-- the screenshot it just confirmed. But when the receipt is the customer's
+-- FIRST message (no username collected yet from an earlier turn), that same
+-- direct handoff left the human agent to ask for the username themselves
+-- (owner report 2026-09-23). This column tracks "receipt confirmed, now
+-- waiting on just the username before handing off" — same
+-- one-JSONB-column-per-awaiting-state convention as pending_receipt/
+-- pending_username_receipt/pending_game_issue/pending_image_clarify.
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS pending_receipt_username JSONB;

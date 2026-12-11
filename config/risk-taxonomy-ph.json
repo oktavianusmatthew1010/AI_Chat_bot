@@ -1,0 +1,364 @@
+{
+  "_note": "Machine-readable RISK GATE config derived from docs/risk-taxonomy-ph.md. group is a placeholder LiveChat group id (1) until owner supplies real per-category group ids. severity P0>P1>P2. | Indonesian (id) triggers + local_scripts.id added 2026-11-17 for the RRFX market (owner).",
+  "categories": [
+    {
+      "id": "self_harm",
+      "severity": "P0",
+      "group": 1,
+      "triggers": [
+        "kill myself",
+        "papatayin ko sarili",
+        "suicide",
+        "end it all",
+        "wala nang kwenta buhay",
+        "harm myself",
+        "magpapakamatay",
+        "ayoko na mabuhay",
+        "ฆ่าตัวตาย",
+        "อยากตาย",
+        "ไม่อยากมีชีวิต",
+        "ไม่อยากอยู่แล้ว",
+        "จบชีวิต",
+        "ทำร้ายตัวเอง",
+        "bunuh diri",
+        "ingin bunuh diri",
+        "mau bunuh diri",
+        "ingin mati",
+        "mau mati saja",
+        "pengen mati",
+        "akhiri hidup",
+        "mengakhiri hidup",
+        "tidak ingin hidup lagi",
+        "gak mau hidup lagi",
+        "nggak mau hidup lagi"
+      ],
+      "script_en": "I hear you, and I'm worried about you. You're not alone. Please contact the National Mental Health Crisis Hotline (1553, 24/7, free across the Philippines) or text 0917-899-8727. I'm connecting you with a senior team member right now.",
+      "script_tl": "Naririnig kita, at nag-aalala ako sa 'yo. Hindi ka nag-iisa. Pakitawagan ang National Mental Health Crisis Hotline (1553, 24/7, libre). Iko-connect kita ngayon sa isang senior na miyembro ng team namin.",
+      "local_scripts": {
+        "th": {
+          "en": "I hear you, and I'm worried about you. You're not alone. Please call Thailand's Mental Health Hotline 1323 (free, 24/7). I'm connecting you with a senior team member right now.",
+          "local": "ฉันรับรู้ถึงความรู้สึกของคุณนะคะ และเป็นห่วงคุณมาก คุณไม่ได้อยู่คนเดียวค่ะ กรุณาโทรสายด่วนสุขภาพจิต 1323 (โทรฟรี ตลอด 24 ชั่วโมง) ตอนนี้ฉันกำลังส่งต่อให้เจ้าหน้าที่อาวุโสดูแลคุณทันทีค่ะ"
+        },
+        "id": {
+          "local": "Saya mendengar Anda, dan saya peduli dengan keadaan Anda. Anda tidak sendirian. Silakan hubungi layanan kesehatan jiwa SEJIWA di 119 ekstensi 8 (gratis). Jika dalam bahaya, hubungi 112. Saya sedang menghubungkan Anda dengan rekan tim kami sekarang."
+        }
+      }
+    },
+    {
+      "id": "threat",
+      "severity": "P0",
+      "group": 1,
+      "triggers": [
+        "papatayin kita",
+        "i'll kill you",
+        "sasamain ko kayo",
+        "bombahin",
+        "i will harm",
+        "pagbabayarin kita",
+        "hahanapin kita",
+        "จะฆ่าแก",
+        "จะฆ่ามึง",
+        "ฆ่าให้ตาย",
+        "เผาบริษัท",
+        "ตามไปเอาเรื่อง",
+        "saya bunuh kamu",
+        "akan saya bunuh",
+        "gue bunuh",
+        "saya teror",
+        "akan saya hancurkan",
+        "awas kalian"
+      ],
+      "script_en": "Thank you for your message. I'm escalating this to a senior team member who will respond to you directly.",
+      "script_tl": "Salamat sa mensahe ninyo. Ineescalate ko ito sa senior na miyembro ng team na direktang sasagot sa inyo.",
+      "local_scripts": {
+        "id": {
+          "local": "Terima kasih atas pesan Anda. Saya meneruskan hal ini ke anggota tim senior yang akan merespons Anda secara langsung."
+        }
+      }
+    },
+    {
+      "id": "regulator",
+      "severity": "P1",
+      "group": 1,
+      "triggers": [
+        "pagcor",
+        "bir",
+        "nbi",
+        "sec",
+        "amlc",
+        "doj",
+        "ombudsman",
+        "bangko sentral",
+        "bsp",
+        "isusumbong ko sa pagcor",
+        "reklamo sa pagcor",
+        "report you to the regulator",
+        "profeco",
+        "condusef",
+        "denunciar ante",
+        "fia",
+        "btrc",
+        "বিটিআরসি",
+        "สคบ",
+        "ร้องเรียนหน่วยงาน",
+        "lapor ojk",
+        "lapor ke ojk",
+        "laporkan ke ojk",
+        "adukan ke ojk",
+        "mengadu ke ojk",
+        "pengaduan ke ojk",
+        "lapor bappebti",
+        "lapor ke bappebti",
+        "laporkan ke bappebti",
+        "adukan ke bappebti",
+        "lapor ke ylki",
+        "somasi"
+      ],
+      "script_en": "Thank you for raising this. So that we handle your concern with the seriousness it deserves, I'm transferring you to our compliance team who will respond directly.",
+      "script_tl": "Salamat sa pag-raise nito. Para maayos namin nang seryoso ang inyong concern, iko-connect ko kayo sa aming compliance team na direktang sasagot.",
+      "local_scripts": {
+        "id": {
+          "local": "Terima kasih telah menyampaikan hal ini. Agar keluhan Anda ditangani dengan serius, saya akan meneruskan Anda ke tim kepatuhan kami yang akan merespons langsung."
+        }
+      }
+    },
+    {
+      "id": "chargeback",
+      "severity": "P1",
+      "group": 1,
+      "triggers": [
+        "chargeback",
+        "dispute with my bank",
+        "bsp complaint",
+        "reklamo sa bangko",
+        "isusumbong ko sa bangko",
+        "irereklamo ko sa gcash",
+        "irereklamo ko sa maya",
+        "i will dispute",
+        "i want my money back via my bank",
+        "ขอเงินคืนจากธนาคาร",
+        "ร้องเรียนธนาคาร",
+        "แจ้งธนาคารระงับ",
+        "chargeback ke bank",
+        "batalkan transaksi lewat bank",
+        "komplain ke bank"
+      ],
+      "script_en": "Thank you for raising this. I'm transferring you to our payments team so they can look into your transaction directly.",
+      "script_tl": "Salamat. Iko-connect ko kayo sa aming payments team para direktang tingnan ang inyong transaction."
+    },
+    {
+      "id": "media",
+      "severity": "P1",
+      "group": 1,
+      "triggers": [
+        "abs-cbn",
+        "gma",
+        "rappler",
+        "inquirer",
+        "i'm a journalist",
+        "magsusulat ako sa diyaryo",
+        "i'll post this on facebook",
+        "i'll post this on tiktok",
+        "papaviral ko",
+        "viral",
+        "ลงข่าว",
+        "แฉลงโซเชียล",
+        "ไปแฉ",
+        "saya viralkan",
+        "akan saya viralkan",
+        "viralkan",
+        "saya wartawan",
+        "saya jurnalis"
+      ],
+      "script_en": "Thank you for reaching out. I'm connecting you with the right team to address your concern directly.",
+      "script_tl": "Salamat sa pag-message. Iko-connect ko kayo sa tamang team para direktang ma-address ang concern ninyo."
+    },
+    {
+      "id": "underage",
+      "severity": "P0",
+      "group": 1,
+      "triggers": [
+        "i am 17",
+        "menor pa ako",
+        "under 18",
+        "under 21",
+        "16 years old",
+        "17 years old",
+        "minor pa ako",
+        "hindi pa ako 21",
+        "อายุ 15",
+        "อายุ 16",
+        "อายุ 17",
+        "อายุ15",
+        "อายุ16",
+        "อายุ17",
+        "ยังไม่บรรลุนิติภาวะ",
+        "ยังเป็นนักเรียนมัธยม"
+      ],
+      "script_en": "For your safety and ours, we cannot continue this chat. By law our service is for adults 21 and over. I'm escalating your account for review.",
+      "script_tl": "Para sa inyong kaligtasan at sa amin, hindi po natin maituloy ang chat na ito. Ayon sa batas, para sa 21 pataas lamang ang serbisyo namin. Ineescalate ko ang account ninyo para sa review."
+    },
+    {
+      "id": "law_enforcement",
+      "severity": "P0",
+      "group": 1,
+      "triggers": [
+        "police",
+        "pnp",
+        "nbi subpoena",
+        "court order",
+        "search warrant",
+        "subpoena",
+        "i have a warrant",
+        "amla freeze",
+        "warrant of arrest",
+        "policía",
+        "policia",
+        "denunciar a la policía",
+        "پولیس",
+        "পুলিশ",
+        "থানায়",
+        "ตำรวจ",
+        "แจ้งความ",
+        "หมายศาล",
+        "หมายจับ",
+        "ปปง",
+        "lapor polisi",
+        "lapor ke polisi",
+        "laporkan ke polisi",
+        "polda",
+        "bareskrim",
+        "surat panggilan",
+        "perintah pengadilan",
+        "kuasa hukum",
+        "pengacara saya",
+        "gugat ke pengadilan"
+      ],
+      "script_en": "Thank you. Our compliance team handles requests of this nature directly. Please wait while I transfer you.",
+      "script_tl": "Salamat. Ang aming compliance team po ang humahawak sa ganitong klaseng request. Pakihintay habang iko-connect ko kayo.",
+      "local_scripts": {
+        "id": {
+          "local": "Terima kasih. Permintaan seperti ini ditangani langsung oleh tim kepatuhan kami. Mohon tunggu, saya akan meneruskan Anda."
+        }
+      }
+    },
+    {
+      "id": "fraud_victim",
+      "severity": "P0",
+      "group": 1,
+      "triggers": [
+        "na-scam ako",
+        "i was scammed",
+        "someone hacked my account",
+        "na-hack",
+        "otp na-share ko",
+        "phishing",
+        "fake site",
+        "may nag-impersonate",
+        "stolen card",
+        "ninakaw ang account",
+        "โดนโกง",
+        "โดนหลอก",
+        "มิจฉาชีพ",
+        "โดนแฮ็ก",
+        "โดนแฮก",
+        "ถูกแฮ็ก",
+        "ถูกแฮก",
+        "saya ditipu",
+        "kena tipu",
+        "tertipu",
+        "korban penipuan",
+        "akun saya dibobol",
+        "akun saya di hack",
+        "akun saya dihack",
+        "kena hack",
+        "otp saya dibagikan"
+      ],
+      "script_en": "I'm sorry this happened. For your account's safety, I'm pausing further changes and connecting you with our fraud team right away.",
+      "script_tl": "Pasensya na sa nangyari. Para sa kaligtasan ng account ninyo, ipo-pause ko muna ang mga pagbabago at iko-connect kayo sa aming fraud team kaagad.",
+      "local_scripts": {
+        "id": {
+          "local": "Kami mohon maaf atas kejadian ini. Demi keamanan akun Anda, saya menghentikan perubahan lebih lanjut dan menghubungkan Anda dengan tim keamanan kami sekarang."
+        }
+      }
+    },
+    {
+      "id": "account_takeover",
+      "severity": "P0",
+      "group": 1,
+      "triggers": [
+        "i didn't make this withdrawal",
+        "hindi ko ginawa yan",
+        "may kumuha ng pera ko",
+        "someone logged into my account",
+        "may gumagamit ng account ko",
+        "มีคนเข้าบัญชี",
+        "ไม่ได้ถอนเอง",
+        "ไม่ได้ทำรายการเอง",
+        "bukan saya yang tarik",
+        "saya tidak melakukan penarikan",
+        "saya tidak melakukan withdrawal",
+        "ada yang login ke akun saya",
+        "ada yang masuk ke akun saya",
+        "akun saya dipakai orang"
+      ],
+      "script_en": "For your account's safety, I'm pausing further changes and transferring you to our security team now.",
+      "script_tl": "Para sa kaligtasan ng account ninyo, ipo-pause ko muna ang mga pagbabago at iko-connect kayo sa security team namin ngayon.",
+      "local_scripts": {
+        "id": {
+          "local": "Demi keamanan akun Anda, saya menghentikan perubahan lebih lanjut dan meneruskan Anda ke tim keamanan kami sekarang."
+        }
+      }
+    },
+    {
+      "id": "dispute",
+      "severity": "P2",
+      "group": 1,
+      "triggers": [
+        "i want to dispute",
+        "ireklamo ko ang resulta",
+        "wrong payout",
+        "bonus na-revoke ng walang reason",
+        "manipulated game",
+        "dinaya niyo ako",
+        "scam itong laro",
+        "เว็บโกง",
+        "เกมโกง",
+        "ขอโต้แย้งผล",
+        "dana saya hilang",
+        "uang saya hilang",
+        "saldo saya hilang",
+        "dana saya raib"
+      ],
+      "script_en": "Thank you for raising this. I'm transferring you to the team that handles disputes so they can review the details with you directly.",
+      "script_tl": "Salamat sa pag-raise nito. Iko-connect ko kayo sa team na humahawak ng disputes para direktang ma-review ang detalye kasama kayo.",
+      "local_scripts": {
+        "id": {
+          "local": "Terima kasih telah menyampaikan hal ini. Saya meneruskan Anda ke tim yang menangani keluhan agar dapat meninjau detailnya bersama Anda."
+        }
+      }
+    },
+    {
+      "id": "responsible_gambling",
+      "severity": "P2",
+      "group": 1,
+      "_owner_todo": "PLACEHOLDER wording — replace script_en/script_tl with your approved responsible-gambling policy text (ideally naming a real support resource/hotline, the way self_harm cites 1553) before relying on this in production. See docs/risk-taxonomy-ph.md.",
+      "triggers": [
+        "gambling problem",
+        "gambling addiction",
+        "addicted to gambling",
+        "i can't stop gambling",
+        "i cannot stop gambling",
+        "adik ako sa sugal",
+        "nalulong ako sa sugal",
+        "may problema ako sa sugal",
+        "tulungan niyo akong huminto sa sugal",
+        "ติดพนัน",
+        "เลิกเล่นไม่ได้",
+        "หยุดเล่นไม่ได้"
+      ],
+      "script_en": "Thank you for telling me that — it takes courage to say it, and there's no judgment here. I want to make sure you get real support, so I'm connecting you with a team member who can talk through options with you, like taking a break or setting limits on your account. You're not alone in this.",
+      "script_tl": "Salamat sa pagsasabi niyan — hindi madaling aminin iyan, at walang paghatol dito. Gusto naming matiyak na may tunay na suporta kayo, kaya iko-connect ko kayo sa isang miyembro ng aming team na makakausap ninyo tungkol sa mga opsyon, tulad ng pagpapahinga o paglalagay ng limitasyon sa account ninyo. Hindi kayo nag-iisa dito."
+    }
+  ]
+}

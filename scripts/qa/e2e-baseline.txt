@@ -1,0 +1,58 @@
+× #12522 replay: probe once, then "i lose alot" gets the loss reply (no clarify, no second probe)
+× #83050 "Too many pending deposits … Or contact CS" → wait 5–10 minutes, not the receipt guides
+× #85086 "What is my secret code?" → Promotion page ask; the "Redeem Free Code" screenshot → the owner's friend-code answer, not "I don't see a receipt"
+× #85451 "i didn't receive a code for register a new number" → the registration screenshot ask at once; a phone number next never gets "login or registration?"; the screenshot → the registration thank-you
+× #86322 "Secret code" → the owner's Secret Code screenshot ask, not "which code?"; the Redeem Free Code screenshot → the friend-code answer
+× #88481 "No code received. New member" → the registration screenshot ask (never "login or registration?"); the screenshot → Full Name / Phone / Telco
+× a bare "daily free" mention right after a loss-toned reply gets the real Daily Free answer, not the RTP disclaimer
+× a bare "daily free" mention with no prior context also gets the real answer
+× a bare username answer is kept, and the next issue does not ask for it again
+× adaptive language: the reply follows the customer's current message, not a locked language
+× a genuine contentless continuation ("so how") after a loss-toned reply still gets the RTP disclaimer
+× an English one too; a plain vent still gets the usual probe
+× an intent with a username-only ask (no screenshot) still hands off on username alone
+× a non-receipt screenshot in reply asks for the username, then hands off once given
+× a paused chat with no agent message for 30 min goes back to the bot; recent, risk and closed chats stay
+× a PDF-only customer message is stored for the agent and answered with the received-file card
+× a plain "I lost" complaint gets the exact owner-approved loss answer verbatim
+× a second queued customer sees position #2, then #1 once the first one is drained
+× a team's waiting chat shows in its agents' Conversations list, with content in Traffic
+× a username given alone gets acknowledged and only the screenshot is requested — not a repeat of the full ask
+× a username on record is used even while another ask is open
+× card ingest binds a scenario screenshot to its text (retrievable + media)
+× confirming "yes" clears the pending state and hands off to a human instead of re-engaging the AI
+× console routing on + an accepting agent on the team: no LiveChat transfer; queue timeout falls back once
+× "Continue with AI" on an already-assigned conversation gets a soft "already connected" reply, no crash
+× conversational memory: does not re-greet mid-conversation
+× deposit: a third wrong username → the phone-number login, a fourth → a teammate
+× "Free code" → the Promotion page ask; a real Secret Code question keeps its own answer
+× "fuckgame" gets the owner-worded English complaint probe
+× "i always lose" routes to the same verbatim answer
+× "i keeping lose" routes to the same verbatim answer
+× "I keep losing" also routes to the same verbatim answer
+× "i lose" gets the owner-approved loss reply, not the complaint probe
+× "i lose" routes to the same verbatim answer
+× media respects company scoping: a brand-specific screenshot never leaks to another brand
+× method question already asked for a failing deposit → "GCASH" gets the screenshot ask
+× OTP: bypass otp_registered_member_auto_enabled=true restores phone + name auto-disclosure
+× OTP: "didn receive" typo (dropped apostrophe+t) still routes to the identity-verified flow, not a screenshot ask
+× OTP flow: name given in one turn, phone in the next, still verifies and delivers the OTP
+× OTP: missing name/phone → asks for the verification details (no code)
+× OTP: phone NOT registered but a sign-up OTP is waiting → gives that OTP
+× OTP: read disabled → no code, handoff (otp-disabled)
+× OTP: registered phone (name matches) → no code, human handoff, reply does not reveal the number is registered
+× OTP: registered phone with a WRONG name → no code, same human handoff
+× pipeline sends the scenario screenshot together with the grounded reply
+× retrieval diversifies: one scenario cannot crowd out the real answer
+× "Take this chat": the first agent gets it, the AI pauses, a teammate can no longer take it
+× tapping "End chat" on the card closes the chat with the goodbye
+× the customer gets the received-file card with inline buttons, and "Continue to human" hands off
+× the first customer to ask for a human, with capacity free, is assigned immediately (no queue message)
+× the screenshot arriving on a LATER turn resolves the outstanding ask directly, without re-asking for the username
+× the web chatbot accepts a customer PDF and the agent can read it
+× TKT-0443 "too many deposit requests … Username: X" → the too-many-deposits answer, username kept; the deposit question → the receipt ask, not the username
+× TKT-0470 money "vanished" after the deposit-or-withdrawal re-ask → which game? (owner rule kept), never a deposit guess
+× two replies in a row with no screenshot hand off instead of asking forever
+× withdrawal check: after the phone-number login step, a member who can't follow it goes to a teammate
+× withdrawal check: username not in the BO → double-check, the Profile guide, the phone-number login, then a teammate
+× with the agent at capacity, the next customer is queued at position #1 with a Continue-with-AI button
