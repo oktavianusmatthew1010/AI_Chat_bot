@@ -1,6 +1,7 @@
 // DB-backed config override store (edit without redeploy). Loaders read the
 // override here first, fall back to committed JSON file defaults. Short TTL
 // cache so dashboard edits take effect within seconds without a restart.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { db } from '../db/pool.js';
 import { DEFAULT_THRESHOLDS, type TierThresholds } from '../kyc/tier.js';
 
@@ -12,7 +13,39 @@ function cacheKey(market: string, key: string): string {
   return `${market.toUpperCase()}::${key}`;
 }
 
+// Per-market settings (owner 2026-12-13: "each market its own KB and intents,
+// not mixed with RRFX"). Every market but PH borrows PH's AI (markets.ai_market)
+// and its chats run through the PH pipeline, so stage code asks getConfig('PH',
+// …) — Tally / JAVA settings saved in the dashboard were never read. While a
+// chat turn runs inside runWithConfigMarket(own, ai), a read of the AI market's
+// key returns the chat's OWN market value first and falls back to the AI
+// market's only when the own market has not set it.
+// GUARD (rule 4c): protects one market's tuning (auto-send, thresholds, FAQ
+// toggles, persona) from leaking into another's chats. False trigger: a key
+// the own market saved long ago and forgot (JAVA's 15 saved keys became live
+// on 2026-12-13, by owner decision) — clear it in that market's Settings to
+// follow PH again. OWN_ONLY keys never fall back: a business description is a
+// company identity (src/llm/business.ts — Tally must never read "RRFX, a
+// futures and forex brokerage"). Bypass: none needed — outside a chat turn
+// (admin, sweeps) reads are exactly as before.
+const configScope = new AsyncLocalStorage<{ own: string; ai: string }>();
+const OWN_ONLY = new Set(['business_description']);
+export function runWithConfigMarket<T>(own: string | null | undefined, ai: string, fn: () => Promise<T>): Promise<T> {
+  const o = (own ?? '').toUpperCase(); const a = ai.toUpperCase();
+  return o && o !== a ? configScope.run({ own: o, ai: a }, fn) : fn();
+}
+export function configMarketScope(): { own: string; ai: string } | undefined { return configScope.getStore(); }
+
 export async function getConfig<T>(market: string, key: string): Promise<T | null> {
+  const scope = configScope.getStore();
+  if (scope && market.toUpperCase() === scope.ai) {
+    const own = await readConfig<T>(scope.own, key);
+    if (own !== null || OWN_ONLY.has(key)) return own;
+  }
+  return readConfig<T>(market, key);
+}
+
+async function readConfig<T>(market: string, key: string): Promise<T | null> {
   const ck = cacheKey(market, key);
   const hit = cache.get(ck);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.value as T | null;
@@ -161,7 +194,12 @@ export async function getExtraFaqIntents(market: string): Promise<string[]> {
   // faq_general_auto = the dashboard toggle "Answer general questions from the FAQ" → 'other'.
   const [o, general] = await Promise.all([getConfig<unknown>(market, 'extra_faq_intents'), getConfig<unknown>(market, 'faq_general_auto')]);
   const list = Array.isArray(o) ? o.filter((x): x is string => typeof x === 'string') : [];
-  return general === true && !list.includes('other') ? [...list, 'other'] : list;
+  // The toggle also covers small talk / greeting LABELS: a real question the
+  // classifier filed there ("hari ini ada market" → small_talk, RRFX chat 4244)
+  // was held back although the KB answered it. decide() still requires a
+  // non-empty retrieval and a grounded draft, so pure chit-chat never auto-sends
+  // from here.
+  return general === true ? [...new Set([...list, 'other', 'small_talk', 'greeting'])] : list;
 }
 
 export async function getConfidenceThreshold(market: string): Promise<number> {
@@ -571,7 +609,7 @@ const UNDISABLEABLE_RISK = new Set(['self_harm', 'underage']);
 // category (dispute, threat, regulator, chargeback, self_harm, underage…)
 // still applies. False trigger: a non-casino market whose customers do raise
 // gambling problems. Bypass: clear that market's business type in Markets
-// (back to "Online casino / betting").
+// (back to "iGaming").
 export async function getDisabledRiskCategories(market: string): Promise<string[]> {
   const o = await getConfig<string>(market, 'disabled_risk_categories');
   const own = typeof o === 'string' && o.trim()
@@ -689,6 +727,15 @@ export async function getHumanChatIdleResumeMinutes(market: string): Promise<num
   const o = await getConfig<number>(market, 'human_chat_idle_resume_minutes');
   if (typeof o === 'number' && o >= 0 && o <= 1440) return Math.round(o);
   return 5;
+}
+
+// Minutes a customer may wait for their FIRST agent reply after a handoff
+// (the console's red reply timer) before the AI takes the chat back and tells
+// them CS is serving a queue (owner 2026-12-12). Default 2; 0 = off.
+export async function getQueueWaitResumeMinutes(market: string): Promise<number> {
+  const o = await getConfig<number>(market, 'queue_wait_resume_minutes');
+  if (typeof o === 'number' && o >= 0 && o <= 120) return Math.round(o);
+  return 2;
 }
 
 export function _clearConfigCacheForTest(): void {

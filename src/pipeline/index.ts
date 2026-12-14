@@ -4,7 +4,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { runWithBusiness } from '../llm/business.js';
 import { hasFaqEntries } from '../retrieval/faq.js';
-import { tryFaqFastAnswer } from './stages/faq-fast.js';
+import { rrfxFaqHeading, tryFaqFastAnswer } from './stages/faq-fast.js';
+import { matchRrfxSupportScope, rrfxSupportScopeReply } from './stages/rrfx-support-scope.js';
 import { VIDEO_TOO_LARGE, VIDEO_TOO_LARGE_TYPE } from '../lib/video.js';
 import { db } from '../db/pool.js';
 import { env } from '../config/env.js';
@@ -48,7 +49,7 @@ import { ticketCloseKind, ticketClosedReply, extractTicketRefs, ticketStatusRepl
 import { recallFromConversation } from './stages/recall.js';
 import { otherBrandAsked, OTHER_BRAND_REPLY, brandPattern, platformConfirmAsk, isPlatformConfirmAsk, asksOtherPlatform, otherPlatformReply } from './stages/other-brand.js';
 import { codaryLossReply, brandHasSlothack } from './stages/loss-reply.js';
-import { decide, passesRamp } from './stages/decide.js';
+import { decide, passesRamp, CLAIM_HOWTO_INTENTS, csOffAnswerEligible, type Decision } from './stages/decide.js';
 import { extractClaimedIdentity } from './stages/identity.js';
 import { runIdentityCheck, type ClaimedIdentity } from '../kyc/engine.js';
 import { boAdapter } from '../adapters/bo/index.js';
@@ -62,10 +63,11 @@ import { detectClosing, parseRating, bareNothingElse, resolvedNow } from './stag
 import { summarizeForHandoff } from './stages/summary.js';
 import { scoreCx } from './stages/cxscore.js';
 import { describeImage, readReceiptAmount, readSiteHistory, readPaymentScreenMessage } from './stages/vision.js';
+import { mtDemoLoginReply, readMtDemoLogin, supportsMtDemoScreenshot } from './stages/mt-demo-login.js';
 import { extractReceiptDetails, receiptDateTooOld, type ReceiptDetails } from './stages/receipt.js';
 import { sameReceipt, multiReceiptQuestion, MULTI_RECEIPT_ONE_ONLY, MULTI_RECEIPT_ASK_USERNAME, multiReceiptSummary, type BatchOutcome, isCompletedStatus, pickSiteHistoryRow, siteHistoryCompletedReply, DEP_HISTORY_COMPLETED_NOT_CREDITED_RE, depHistoryCompletedHandoffReply, WD_COMPLETED_SAID_RE, siteDepositTimedOut, historyShowsTimeoutDeposit, receiptShowsFailedNoDeduction, receiptShowsFailedPayment, saysMoneyDeducted, depFailedNoDeductionReply, asksIfDepositComesIn, DEP_COMES_IN_RECEIPT_ASK, DEP_SITE_TIMEOUT, depositReceiptAmount, matchDeposit, approvedScript, DEP_APPROVED_FALLBACK, withCreditedAt, RECEIPT_GUIDE_REMINDER, RECEIPT_GUIDE_SENT_RE, creditedOtherReceipt, reportsMultipleDeposits, MULTI_DEPOSIT_HANDOFF, qrNotShowing, QR_NOT_SHOWING_REPLY, statesManyDeposits, MANY_DEPOSITS_PROBE, isPendingDeposit, DEP_PENDING_FALLBACK, DEP_NO_REQUEST_FALLBACK, latestOpenDeposit, isTimeoutDeposit, depBoTimeoutReply, ticketLines, depQrTicketReply, isCantDeposit, CANT_DEPOSIT_SCREENSHOT_ASK, isBareMethodAnswer, isMethodQuestion, soundsLikeCantDeposit, receiptWallet, bankAppScreen, BANK_RECEIPT_HANDOFF, receiptGuideIntro, notReceiptIntro, nonReceiptScreen, DEP_RECEIPT_INVALID_INTRO, type ReceiptWallet, DEP_RECEIPT_REASK, DEP_USERNAME_REASK, depUsernameFoundSendReceipt, DEP_QR_REASK, dpNotCreditedFields, depNoRequestTicketReply, depQrAddedReply, depQrReaskWithTicket, depQrSkippedReply, depQrNotAQrReply, showsQrCode, depQrWrongImageReply, memberWallet, WALLET_WHICH_ASK, isWalletWhichAsk, DEPOSIT_MATCH_DAYS } from './stages/deposit-check.js';
 import { chooseHandoffGroup } from './routing.js';
-import { getAlertConfig, getConfig } from '../config/store.js';
+import { getAlertConfig, getConfig, runWithConfigMarket } from '../config/store.js';
 import { notifySlowReply, sendAlert } from '../lib/alerts.js';
 import type { Member } from '../adapters/bo/types.js';
 import { matchEventHandoff, eventForIntent, eventHandoffs, EVENT_INTENT_PREFIX } from '../config/event-handoffs.js';
@@ -104,7 +106,12 @@ function sentViaOf(chatId: string): 'telegram' | 'line' | 'whatsapp' | 'livechat
 function telegramTurnDefersMenu(chatId: string): boolean {
   return chatId.startsWith('telegram:') && menuTurnALS.getStore()?.startedAt != null;
 }
-const menuTurnALS = new AsyncLocalStorage<{ answered: boolean; noCard: boolean; empathy?: EmpathyArm; startedAt?: number }>();
+const menuTurnALS = new AsyncLocalStorage<{ answered: boolean; noCard: boolean; empathy?: EmpathyArm; startedAt?: number; marks?: Array<[string, number]> }>();
+/** Latency trace: ms since the turn started, logged once per turn as 'turn-timing'. */
+function turnMark(label: string): void {
+  const t = menuTurnALS.getStore();
+  if (t?.startedAt != null) (t.marks ??= []).push([label, Date.now() - t.startedAt]);
+}
 
 const FALLBACK_HANDOFF = "Thanks for reaching out! Let me connect you with a teammate who can help. One moment please. 🙏";
 const FALLBACK_HANDOFF_TL = 'Salamat sa pag-message! Iko-connect ko lang po kayo sa isang teammate. Sandali lang po. 🙏';
@@ -526,17 +533,29 @@ async function offTopicSoHandOff(ctx: {
   // verdicts before this affects a live reply.
   const evidenceGates = await getEvidenceCheckEnabled(ctx.market);
   const checkCandidate = async (text: string): Promise<{ ok: boolean; why: string }> => {
+    const evidenceP = checkEvidenceGrounded(ctx.convId, ctx.hits ?? [], text).then(async (e) => {
+      await emitMetric('pipeline.evidence_check', ctx.marketId, { grounded: e.grounded, why: e.why, route: ctx.route });
+      return e;
+    });
+    // Log-only (evidence_check_enabled off, the default): the reply does not
+    // wait for the verdict — it is still logged when it lands (reply speed,
+    // owner 2026-12-12). Gating on: awaited exactly as before.
+    if (!evidenceGates) {
+      void evidenceP.catch(() => {});
+      const v = await answersTheQuestion(ctx.convId, ctx.market, ctx.question, text, ctx.rawQuestion);
+      return v.ok ? { ok: true, why: '' } : { ok: false, why: v.why };
+    }
     const [v, e] = await Promise.all([
       answersTheQuestion(ctx.convId, ctx.market, ctx.question, text, ctx.rawQuestion),
-      checkEvidenceGrounded(ctx.convId, ctx.hits ?? [], text),
+      evidenceP,
     ]);
-    await emitMetric('pipeline.evidence_check', ctx.marketId, { grounded: e.grounded, why: e.why, route: ctx.route });
     if (!v.ok) return { ok: false, why: v.why };
-    if (evidenceGates && !e.grounded) return { ok: false, why: `evidence: ${e.why}` };
+    if (!e.grounded) return { ok: false, why: `evidence: ${e.why}` };
     return { ok: true, why: '' };
   };
 
   const v = await checkCandidate(ctx.reply);
+  turnMark('answer_check');
   if (v.ok) return false;
   logger.warn({ route: ctx.route, why: v.why, q: ctx.question.slice(0, 80) }, 'answer-check rejected a draft; trying to recover');
 
@@ -623,7 +642,16 @@ const GENERIC_LAST_BOT_RE = /how can i help|how may i (?:help|assist)|anything e
 // Every turn runs with the market's business description in its LLM prompts
 // (src/llm/business.ts — e.g. RRFX is a broker, not the PH casino).
 export async function runPipeline(input: PipelineInput): Promise<void | 'merged'> {
-  return runWithBusiness(input.market, () => runPipelineTurn(input), input.company);
+  // Settings of the chat's OWN market (Tally, JAVA…) first, PH's as fallback —
+  // src/config/store.ts runWithConfigMarket. Same company → market resolution
+  // as the conversation's filing (src/admin/companies.ts filingMarketId).
+  const own = input.company ? await ownMarketCode(input.market, input.company).catch(() => null) : null;
+  return runWithConfigMarket(own, input.market, () => runWithBusiness(input.market, () => runPipelineTurn(input), input.company));
+}
+async function ownMarketCode(market: string, company: string): Promise<string | null> {
+  return (await (await db()).query<{ code: string }>(
+    `SELECT mk.code FROM companies c JOIN markets mk ON mk.id = c.market_id
+      WHERE lower(c.name) = lower($2) AND mk.ai_market = $1 LIMIT 1`, [market.toUpperCase(), company])).rows[0]?.code ?? null;
 }
 
 async function runPipelineTurn(input: PipelineInput): Promise<void | 'merged'> {
@@ -735,8 +763,9 @@ async function runPipelineTurn(input: PipelineInput): Promise<void | 'merged'> {
   let stopTyping: (() => Promise<void>) | null = null;
   try {
     stopTyping = (await getTypingIndicator(market)) ? startTypingIndicator(chatId) : null;
-    const turn: { answered: boolean; noCard: boolean; empathy?: EmpathyArm; startedAt?: number } = { answered: false, noCard: false, startedAt: Date.now() };
+    const turn: { answered: boolean; noCard: boolean; empathy?: EmpathyArm; startedAt?: number; marks?: Array<[string, number]> } = { answered: false, noCard: false, startedAt: Date.now() };
     await menuTurnALS.run(turn, () => processInbound({ market, inbound, m, defaultGroup, chatId, conv, company, onGroundingSource }));
+    logger.info({ conv: conv.id, totalMs: Date.now() - turn.startedAt!, marks: Object.fromEntries(turn.marks ?? []) }, 'turn-timing');
     // Telegram: the topic buttons go on the LAST text/image of this reply —
     // after all of its texts and screenshots (owner 2026-10-20) — and only
     // while the AI handles the chat. Messages inside the turn went out
@@ -848,7 +877,7 @@ async function processInbound(ctx: {
       const last = (await (await db()).query<{ text: string }>(
         "SELECT text FROM messages WHERE conversation_id = $1 AND role IN ('bot', 'agent') ORDER BY id DESC LIMIT 1", [conv.id])).rows[0];
       if (last && Object.values(IDLE_RESUME_AI_TEXT).includes(last.text) && !(await isRiskFlaggedHandoff(conv.id))) {
-        await sendHumanShortcutCard(conv.id, chatId, true, await customerLiveSupportAvailable(conv.id, filingId));
+        await sendHumanShortcutCard(conv.id, chatId, true, await customerLiveSupportAvailable(conv.id));
         return;
       }
     }
@@ -887,9 +916,10 @@ async function processInbound(ctx: {
 
   const tryApprovedFaq = async (): Promise<boolean> => {
     const faqMarketId = (await knowledgeMarketId(market, company ?? undefined).catch(() => null)) ?? filingId;
-    if (!inbound.attachments?.length && !inbound.files?.length && inbound.text?.trim() && await hasFaqEntries(faqMarketId).catch(() => false)) {
+    if (!inbound.attachments?.length && !inbound.files?.length && inbound.text?.trim()
+      && (rrfxFaqHeading(filingCode, company, inbound.text) || await hasFaqEntries(faqMarketId).catch(() => false))) {
       const langF = await resolveReplyLang(conv.id, 'tl', inbound.text, await getLangSwitchThreshold(market));
-      const fast = await tryFaqFastAnswer({ market: filingCode, marketId: faqMarketId, conversationId: conv.id, text: inbound.text, replyLang: langF })
+      const fast = await tryFaqFastAnswer({ market: filingCode, marketId: faqMarketId, conversationId: conv.id, text: inbound.text, replyLang: langF, company })
         .catch((err) => { logger.warn({ err: String(err), conv: conv.id }, 'faq fast path failed; full pipeline'); return null; });
       if (fast) {
         const rateF = await getAutoSendRate(market);
@@ -907,6 +937,61 @@ async function processInbound(ctx: {
   };
   const knownJavaFaq = !!javaFaqQuestion(filingCode, inbound.text ?? '');
   if (knownJavaFaq && await tryApprovedFaq()) return;
+
+  if (company && !inbound.attachments?.length && !inbound.files?.length) {
+    const text = inbound.text ?? '';
+    const scope = matchRrfxSupportScope(filingCode, company, text);
+    if (scope && passesRamp(await getAutoSendRate(market), `${market}:${chatId}`)) {
+      const answer = await rrfxSupportScopeReply(filingId, company, scope)
+        .catch((err) => { logger.warn({ err: String(err), conv: conv.id }, 'RRFX support scope lookup failed'); return null; });
+      const risk = answer ? await runRiskGate({ market, conversationId: conv.id, rawText: text, englishText: text })
+        .catch(() => ({ hit: true })) : null;
+      if (answer && risk && !risk.hit) {
+        await sendReply(conv.id, chatId, answer, true, undefined, text, true);
+        await emitMetric('pipeline.template_reply', m.id, { source: 'rrfx:support-scope', route: scope.route });
+        return;
+      }
+    }
+  }
+
+  // "Jam operasional CS?" → the Business hours schedule from Settings
+  // (owner 2026-12-13; guard documented in stages/cs-hours.ts). RISK GATE first.
+  if (!inbound.attachments?.length && !inbound.files?.length && inbound.text?.trim()) {
+    const { asksCsHours, csHoursReply } = await import('./stages/cs-hours.js');
+    if (asksCsHours(inbound.text) && passesRamp(await getAutoSendRate(market), `${market}:${chatId}`)) {
+      const { businessHoursForConversation } = await import('../config/business-hours.js');
+      const bh = await businessHoursForConversation(conv.id).catch(() => null);
+      const langH = await resolveReplyLang(conv.id, 'tl', inbound.text, await getLangSwitchThreshold(market));
+      const base = csHoursReply(bh, langH === 'id' ? 'id' : 'en');
+      const riskH = base ? await runRiskGate({ market, conversationId: conv.id, rawText: inbound.text, englishText: inbound.text }).catch(() => ({ hit: true })) : { hit: true };
+      if (base && !riskH.hit) {
+        const answer = langH === 'id' || langH === 'en' ? base : await renderInLang(conv.id, base, langH).catch(() => base);
+        await sendReply(conv.id, chatId, answer, true, 0.97, inbound.text, true);
+        await emitMetric('pipeline.template_reply', m.id, { source: 'business-hours' });
+        return;
+      }
+    }
+  }
+
+  // "Saya mau sama AI, tidak mau CS" / "kamu bisa bantu apa" — about the
+  // assistant itself (owner 2026-12-13; guard in stages/assistant-meta.ts). RISK GATE first.
+  if (!inbound.attachments?.length && !inbound.files?.length && inbound.text?.trim() && inbound.text.length <= 120) {
+    const { assistantMetaRoute, assistantMetaReply } = await import('./stages/assistant-meta.js');
+    const lastBot = (await (await db()).query<{ text: string }>(
+      "SELECT text FROM messages WHERE conversation_id = $1 AND role = 'bot' ORDER BY id DESC LIMIT 1", [conv.id])).rows[0]?.text ?? null;
+    const route = assistantMetaRoute(inbound.text, lastBot);
+    if (route && passesRamp(await getAutoSendRate(market), `${market}:${chatId}`)) {
+      const riskM = await runRiskGate({ market, conversationId: conv.id, rawText: inbound.text, englishText: inbound.text }).catch(() => ({ hit: true }));
+      if (!riskM.hit) {
+        const langM = await resolveReplyLang(conv.id, 'tl', inbound.text, await getLangSwitchThreshold(market));
+        const base = assistantMetaReply(route, langM === 'id' ? 'id' : 'en');
+        const answer = langM === 'id' || langM === 'en' ? base : await renderInLang(conv.id, base, langM).catch(() => base);
+        await sendReply(conv.id, chatId, answer, true, 0.95, inbound.text, true);
+        await emitMetric('pipeline.template_reply', m.id, { source: `assistant-meta:${route}` });
+        return;
+      }
+    }
+  }
 
   // 0-order. Order status by ORDER NUMBER (owner 2026-12-02): "ORD-261127-XG5PX"
   //    sent from a new chat session used to miss (lookup was by this chat only)
@@ -948,7 +1033,20 @@ async function processInbound(ctx: {
   let preVision: string | undefined;
   if (inbound.attachments?.length && (await getVisionEnabled(market))) {
     const img0 = inbound.attachments.find((a) => a.type === 'image' || a.type.startsWith('image/')) ?? inbound.attachments[0]!;
-    preVision = await describeImage(conv.id, img0.url);
+    const readMtLogin = supportsMtDemoScreenshot(filingCode, company);
+    preVision = await describeImage(conv.id, img0.url, readMtLogin);
+    const mtLogin = readMtLogin ? readMtDemoLogin(preVision) : null;
+    if (mtLogin && !WANTS_HUMAN_RE.test(inbound.text ?? '') && passesRamp(await getAutoSendRate(market), `${market}:${chatId}`)) {
+      const text = inbound.text ?? '';
+      const risk = await runRiskGate({ market, conversationId: conv.id, rawText: text, englishText: text }).catch(() => ({ hit: true }));
+      if (!risk.hit) {
+        const langMt = text.trim() ? await resolveReplyLang(conv.id, 'id', text) : 'id';
+        await (await db()).query('UPDATE messages SET vision_text = $1 WHERE livechat_event_id = $2', [preVision, inbound.livechat_event_id]).catch(() => {});
+        await sendReply(conv.id, chatId, mtDemoLoginReply(mtLogin, langMt), true, undefined, text, true);
+        await emitMetric('pipeline.template_reply', m.id, { source: 'vision', route: 'mt_demo_login' });
+        return;
+      }
+    }
     // "Too long, reduce to 13 characters or less" on the register / login
     // screen → the username rule (ReqAI TKT-1069 / #153557: the registration
     // details ask — name / phone / telco — went out instead). First, before the
@@ -2502,7 +2600,9 @@ async function processInbound(ctx: {
     }
   }
   if (!hasImageThisTurn && !extractTicketRefs(typedText).length) {
-    const opener = bareUsernameOpener(typedText);
+    // Paspor Stempel: today's stamp code ("K7Q2M") is not a username (src/campaigns/passport.ts).
+    const stampCodeMsg = await (await import('../campaigns/passport.js')).isLiveStampCode(market, company, typedText).catch(() => false);
+    const opener = stampCodeMsg ? null : bareUsernameOpener(typedText);
     if (opener) {
       const gap0 = await getSessionGapMinutes(market);
       const earlier = (await (await db()).query<{ c: number }>(
@@ -3972,7 +4072,7 @@ async function processInbound(ctx: {
     // Text channels can't animate in the chat → SPIN answers with a mini-game link (src/campaigns/play.ts).
     const widgetC = chatId.startsWith('__sandbox__:');
     const playBaseC = widgetC ? null : (env().PUBLIC_BASE_URL ?? env().LINE_PUBLIC_BASE_URL ?? null);
-    const camp = await campaignTurn({ market, company, convId: conv.id, chatKey: chatId, text: inbound.text, lang: langCC, playLinkBase: playBaseC })
+    const camp = await campaignTurn({ market, company, convId: conv.id, chatKey: chatId, text: inbound.text, lang: langCC, playLinkBase: playBaseC, pageLinkBase: env().PUBLIC_BASE_URL ?? env().LINE_PUBLIC_BASE_URL ?? null })
       .catch((err) => { logger.warn({ err: String(err), conv: conv.id }, 'campaign turn failed; normal pipeline'); return null; });
     if (camp) {
       const riskK = await runRiskGate({ market, conversationId: conv.id, rawText: inbound.text, englishText: inbound.text }).catch(() => ({ hit: true }));
@@ -4041,6 +4141,7 @@ async function processInbound(ctx: {
   // 1. Language detect + ADAPTIVE reply language.
   // Default Taglish ('tl'). Switch to English only after 2 consecutive English
   // customer messages; snap back to Taglish the moment they use Tagalog/Taglish.
+  turnMark('gates');
   const det = await detectLanguage(conv.id, inbound.text);
   const switchThreshold = await getLangSwitchThreshold(market);
   const lang = await resolveReplyLang(conv.id, det.lang, inbound.text, switchThreshold);
@@ -4048,6 +4149,7 @@ async function processInbound(ctx: {
 
   // 2. Normalize to English for internal stages.
   let englishText = await translateToEnglish(conv.id, inbound.text, lang);
+  turnMark('translate');
   // "Can I change my number" → phone or e-wallet number first (owner
   // 2026-10-25, #64240); the answer is read as that full request, so the
   // usual phone-change or e-wallet flow takes it from there.
@@ -4912,6 +5014,7 @@ async function processInbound(ctx: {
     }
   }
   const [risk, intentRaw, emotion, contextSwitch] = await Promise.all([riskP, intentP, emotionP, contextSwitchP]);
+  turnMark('classify');
   // "help my wd" / "pls check my withdrawal" → the WD delay check, decided in
   // code (prod #42153: the model picked it 1 in 4 times — or said
   // withdrawal_delayed but not account-specific, so the knowledge base asked a
@@ -7168,7 +7271,11 @@ async function processInbound(ctx: {
     // answering — #87736: "Where's can apply" was rewritten to "…apply for
     // LUCKON promotions?" from that card. With no member turn yet, no rewrite.
     const rewriteWithContext = midConversation && !!lastBot && !lossVent && priorTurns.some((t) => t.role === 'customer');
-    if (rewriteWithContext || compoundQuestion) {
+    // A short opening question ("hari ini libur gak", "sudah ada ijin?") is also
+    // expanded — without history — into the full question (contextualize rule 8,
+    // owner 2026-12-13: short questions only got answered when typed in full).
+    const shortOpener = !rewriteWithContext && et.length <= 40;
+    if (rewriteWithContext || compoundQuestion || shortOpener) {
       const ctx = (rewriteWithContext && compoundQuestion === specCompound && specText === englishText && specContext ? await specContext : null)
         ?? await contextualizeQuery(conv.id, rewriteWithContext ? historyText : '', englishText, { splitCompound: compoundQuestion });
       if (compoundQuestion) {
@@ -7227,6 +7334,25 @@ async function processInbound(ctx: {
   const retrieval = subQuestions.length >= 2
     ? await retrieveForEach(conv.id, market, subQuestions, intent.intent, lang, company, retrievalFloor)
     : await retrieveSop(conv.id, market, retrievalQuery, intent.intent, lang, company, retrievalFloor);
+  // Nothing above the floor for the English (possibly context-rewritten) query →
+  // try the plain translation, then the customer's own words before calling it a
+  // knowledge gap (owner 2026-12-13, RRFX chat 4244: "hari ini libur gak" / "sudah
+  // ada ijin" missed while the long-form question hit; the knowledge is written in
+  // the customer's language, so their own words often embed closer — "level stop
+  // out berapa persen?" 0.51 vs its translation 0.45). Costs one embedding per
+  // extra query, only on a miss.
+  if (!retrieval.hits.length && subQuestions.length < 2) {
+    const alts = [...new Set([englishText, (inbound.text ?? '').trim()])].filter((q) => q && q !== retrievalQuery && q.length <= 500);
+    for (const q of alts) {
+      const alt = await retrieveSop(conv.id, market, q, intent.intent, lang, company, retrievalFloor);
+      if (alt.hits.length) {
+        retrieval.hits = alt.hits; retrieval.topScore = alt.topScore;
+        await emitMetric('pipeline.retrieval_alt_query', m.id, { raw: q === inbound.text?.trim(), hits: alt.hits.length });
+        break;
+      }
+    }
+  }
+  turnMark('retrieve');
   // What the answer-check judge is told the customer asked: the context-resolved
   // question, not the bare follow-up. Judging "What about the maximum?" alone,
   // a reply about the Free Balls maximum looked on-topic; judged against
@@ -8147,6 +8273,7 @@ async function processInbound(ctx: {
       timeRescued ? 'The customer is asking how long / how fast this NORMALLY is (possibly while comparing us with other sites) — they have NOT said a specific transaction of theirs is late. State the normal timeframe from the CONTEXT as a general fact (never say the words "context" or "information provided" to the customer) (e.g. "Withdrawals normally take up to 10 minutes", "Deposits are credited once the payment is successful; if there is a delay it can take about 5–30 minutes"). For deposits, 5–30 minutes is ONLY the estimate for a delayed deposit — never call it the normal time. If they asked how to make it faster, share only what the CONTEXT supports — never invent tips. Do not say their transaction is currently being processed. If they sound frustrated, acknowledge that first.' : '',
     ].filter(Boolean).join('\n') || undefined,
   });
+  turnMark('generate');
 
   // 7. Decide (live-tunable confidence threshold).
   // Owner-taught content (a saved correction 'fix:…' or an approved template) is
@@ -8156,7 +8283,22 @@ async function processInbound(ctx: {
   const _ownerTop = retrieval.hits[0];
   const ownerTaught = !!_ownerTop && ((_ownerTop.source_file || '').startsWith('fix:') || _ownerTop.category === 'template');
   onGroundingSource?.(_ownerTop?.source_file ?? null);
-  const decision = decide({
+  // General claim how-to: the evidence check is a GATE here, whatever the
+  // market's evidence_check_enabled (guard documented at CLAIM_HOWTO_INTENTS).
+  if (CLAIM_HOWTO_INTENTS.has(intent.intent) && !intent.accountSpecific && reply.grounded && retrieval.hits.length) {
+    const ev = await checkEvidenceGrounded(conv.id, retrieval.hits, reply.reply).catch(() => ({ grounded: false, why: 'check failed' }));
+    await emitMetric('pipeline.evidence_check', m.id, { grounded: ev.grounded, why: ev.why, route: 'claim-howto-gate' });
+    if (!ev.grounded) reply.grounded = false;
+  }
+  // AI keeps answering while CS is not active (owner 2026-12-13, Settings →
+  // "AI tetap menjawab saat CS tidak aktif"). When a handoff would only end in
+  // the "CS unavailable" notice anyway, a KB-grounded draft is sent instead.
+  // GUARD (rule 4c): protects customers from ungrounded answers — the draft
+  // must be grounded, have retrieval hits, not be account-specific, and pass
+  // the inline evidence check; risk never reaches here (risk gate ran first).
+  // Falsely triggers: none known — a failed or erroring check keeps the normal
+  // handoff path. Bypass: set the toggle to Not active (the default).
+  let decision: Decision = decide({
     // A complaint ABOUT a concrete topic (complaintHasTopic) is answered from
     // that topic's KB content — it must not hand off just because 'complaint'
     // itself isn't an FAQ intent (docs/chat_issue.md ISSUE-10). Tone is
@@ -8169,6 +8311,19 @@ async function processInbound(ctx: {
     confidenceThreshold: await getConfidenceThreshold(market),
     extraAllowedIntents: await getExtraFaqIntents(market),
   });
+  // Only an intent-gate handoff is reconsidered (low retrieval / low
+  // confidence / account data never are), so the extra check runs only when
+  // the turn would otherwise end in the "CS unavailable" notice.
+  if (csOffAnswerEligible(decision, { grounded: reply.grounded, hits: retrieval.hits.length, accountSpecific: intent.accountSpecific })
+      && (await getConfig<boolean>(market, 'ai_answer_when_cs_off')) === true
+      && !(await customerLiveSupportAvailable(conv.id).catch(() => true))) {
+    const ev = await checkEvidenceGrounded(conv.id, retrieval.hits, reply.reply).catch(() => ({ grounded: false, why: 'check failed' }));
+    await emitMetric('pipeline.evidence_check', m.id, { grounded: ev.grounded, why: ev.why, route: 'cs-off-answer' });
+    if (ev.grounded) {
+      decision = { action: 'auto_send', reply: reply.reply, confidence: reply.confidence } as Decision;
+      await emitMetric('pipeline.cs_off_answer', m.id, { intent: intent.intent });
+    }
+  }
 
   if (decision.action === 'auto_send') decision.reply = withMethodNote(decision.reply);
   if (decision.action === 'auto_send' && promisesHumanAction(decision.reply)) {
@@ -11229,19 +11384,31 @@ const LIVE_SUPPORT_OFF_TEXT: Record<string, string> = {
   id: 'Mohon maaf, layanan chat dengan tim CS sedang tidak tersedia saat ini. Saya tetap siap membantu — silakan tanyakan apa saja. 🙏',
 };
 /** A market on/off switch from Settings (default on); read by the conversation's own market. */
+// A knowledge gap while no agent can take the chat (owner 2026-12-13, RRFX chat
+// 4244): "CS tidak tersedia… silakan tanyakan apa saja" answered questions the
+// customer had just asked — and "saya tidak mau team cs" — with a dead end.
+// The honest line: not found, rephrase, or ask something else.
+const NOT_FOUND_LIVE_OFF_TEXT: Record<string, string> = {
+  en: "Sorry, I couldn't find information about that yet. Could you say it another way? I'm also happy to help with any other question about our services. 🙏",
+  tl: 'Paumanhin po, wala pa akong nahanap na impormasyon tungkol diyan. Maaari po bang ipaliwanag sa ibang paraan? Masaya rin po akong tumulong sa iba pang tanong tungkol sa aming serbisyo. 🙏',
+  id: 'Mohon maaf, saya belum menemukan informasi tentang hal tersebut. Boleh dijelaskan dengan kata lain? Saya juga siap membantu pertanyaan lain seputar layanan kami. 🙏',
+};
+const KNOWLEDGE_GAP_REASONS = new Set(['low-retrieval', 'intent-not-allowlisted', 'low-confidence', 'answer-ladder-exhausted']);
 async function marketSwitch(marketId: number, key: 'ai_enabled' | 'live_support_enabled'): Promise<boolean> {
   try {
     const code = (await (await db()).query<{ code: string }>('SELECT code FROM markets WHERE id = $1', [marketId])).rows[0]?.code;
     return !code || (await getConfig<boolean>(code, key)) !== false;
   } catch { return true; }
 }
-async function customerLiveSupportAvailable(convId: number, marketId: number): Promise<boolean> {
+export async function customerLiveSupportAvailable(convId: number): Promise<boolean> {
   const filing = (await (await db()).query<{ market_id: number }>(
     'SELECT market_id FROM conversations WHERE id = $1', [convId])).rows[0];
-  if (!(await marketSwitch(filing?.market_id ?? marketId, 'live_support_enabled'))) return false;
+  if (!filing || !(await marketSwitch(filing.market_id, 'live_support_enabled'))) return false;
   const { businessHoursForConversation, isOpenAt } = await import('../config/business-hours.js');
   const schedule = await businessHoursForConversation(convId);
-  return !schedule?.aiOutsideHours || isOpenAt(schedule);
+  if (schedule?.aiOutsideHours && !isOpenAt(schedule)) return false;
+  const { teamHasAcceptingAgent } = await import('../admin/team.js');
+  return teamHasAcceptingAgent(convId);
 }
 
 async function handoff(
@@ -11269,16 +11436,17 @@ async function handoff(
     const local = (await conversationLocalLang(convId).catch(() => null))?.code ?? 'tl';
     if (local !== 'tl') lang = local;
   }
-  // Market switch "Live support on" (Settings, JavaFX QA ADM-008). Off → no
-  // human queue: the customer is told live chat is unavailable and the AI keeps
-  // the chat. GUARD (rule 4c): protects customers waiting in a queue nobody
-  // staffs. NEVER for a risk escalation (CLAUDE.md: risk → human, always), nor
-  // when the AI itself can't answer at all (AI switched off / brand inactive /
-  // budget spent) — those still go to a human. False trigger: a customer who
-  // really needs a person while it is off — they get the notice; bypass: turn
-  // live support back on.
-  if (!riskCategory && !['ai-disabled', 'chatbot-inactive', 'chatbot-disabled', 'budget-exceeded'].includes(reason) && !(await customerLiveSupportAvailable(convId, marketId))) {
-    await sendReply(convId, chatId, LIVE_SUPPORT_OFF_TEXT[lang] ?? LIVE_SUPPORT_OFF_TEXT.en!, false).catch(() => {});
+  // Ordinary handoffs require an online agent accepting chats on this brand's
+  // team. Risk escalation and the routes where AI is disabled use their
+  // existing fallback routing.
+  if (!riskCategory && !['ai-disabled', 'chatbot-inactive', 'chatbot-disabled', 'budget-exceeded'].includes(reason) && !(await customerLiveSupportAvailable(convId))) {
+    await (await db()).query(
+      `UPDATE conversations SET identity_status = CASE WHEN verified_member_id IS NULL THEN 'none' ELSE 'verified' END,
+                                identity_status_at = NOW()
+       WHERE id = $1 AND identity_status = 'awaiting_human' AND NOT ai_paused AND assigned_agent_id IS NULL`, [convId],
+    );
+    const offText = KNOWLEDGE_GAP_REASONS.has(reason) ? NOT_FOUND_LIVE_OFF_TEXT : LIVE_SUPPORT_OFF_TEXT;
+    await sendReply(convId, chatId, offText[lang] ?? offText.en!, false).catch(() => {});
     await emitMetric('pipeline.live_support_off', marketId, { reason });
     return;
   }
@@ -12810,8 +12978,15 @@ async function sendReply(
     const normL = (x: string) => x.replace(/\s+/g, ' ').trim().toLowerCase();
     const prevL = (await conn.query<{ text: string }>(
       `SELECT text FROM messages WHERE conversation_id = $1 AND role = 'bot' AND text IS NOT NULL ORDER BY id DESC LIMIT 10`, [convId])).rows;
-    if (text.trim().length >= 20 && prevL.filter((r) => normL(r.text) === normL(text)).length >= 2) {
-      const rowL = (await conn.query<{ market_id: number; grp: number | null; st: string | null; lang: string | null }>(
+    // Also bypassed: the "live support is off" notice itself, and any repeat
+    // while no agent can take the chat — the guard's "connecting you with a
+    // teammate" line would be a lie followed by the off notice (RRFX chat
+    // 4104, 2026-12-12: three low-retrieval turns outside CS hours → the third
+    // off-notice tripped the guard → "connecting you…" + "CS unavailable").
+    const isOffNotice = [...Object.values(LIVE_SUPPORT_OFF_TEXT), ...Object.values(NOT_FOUND_LIVE_OFF_TEXT)].some((t) => normL(t) === normL(text));
+    if (!isOffNotice && text.trim().length >= 20 && prevL.filter((r) => normL(r.text) === normL(text)).length >= 2
+        && (await customerLiveSupportAvailable(convId).catch(() => true))) {
+      const rowL =(await conn.query<{ market_id: number; grp: number | null; st: string | null; lang: string | null }>(
         `SELECT c.market_id, mk.default_group_id grp, c.identity_status st, c.reply_lang lang FROM conversations c JOIN markets mk ON mk.id = c.market_id WHERE c.id = $1`, [convId])).rows[0];
       if (rowL && rowL.st !== 'awaiting_human') {
         LOOP_GUARD_ACTIVE.add(convId);
@@ -13142,6 +13317,7 @@ async function sendFileReceivedCard(convId: number, chatId: string, video = fals
   try { lang = await currentReplyLang(convId); } catch { /* keep en */ }
   const base = FILE_RECEIVED_CARD[lang] ?? FILE_RECEIVED_CARD.en!;
   const card = video ? { ...base, title: VIDEO_RECEIVED_TITLE[lang] ?? VIDEO_RECEIVED_TITLE.en! } : base;
+  const showHuman = await customerLiveSupportAvailable(convId);
   try {
     const { event_id } = await liveChatClient().sendEvent({
       chat_id: chatId,
@@ -13150,7 +13326,7 @@ async function sendFileReceivedCard(convId: number, chatId: string, video = fals
         template_id: 'cards',
         elements: [{ title: card.title, buttons: [
           { text: card.close, postback_id: `close_chat:${convId}` },
-          { text: card.human, postback_id: `talk_to_human:${convId}` },
+          ...(showHuman ? [{ text: card.human, postback_id: `talk_to_human:${convId}` }] : []),
         ] }],
         visibility: 'all',
       },
@@ -13276,9 +13452,7 @@ async function sendHumanShortcutCard(convId: number, chatId: string, repeat: boo
   if (repeat) {
     await conn.query(`UPDATE conversations SET human_shortcut_offered_at = COALESCE(human_shortcut_offered_at, NOW()) WHERE id=$1`, [convId]);
   }
-  const filing = (await conn.query<{ market_id: number }>('SELECT market_id FROM conversations WHERE id = $1', [convId])).rows[0];
-  if (!filing) return;
-  showHuman = showHuman && await customerLiveSupportAvailable(convId, filing.market_id);
+  showHuman = showHuman && await customerLiveSupportAvailable(convId);
   const lang = await currentReplyLang(convId);
   const card = HUMAN_SHORTCUT_CARD[lang] ?? HUMAN_SHORTCUT_CARD.en!;
   const title = card.title;
@@ -13616,6 +13790,88 @@ export async function runHumanIdleResume(market: string, minutes: number, allIdl
     await runQueueDrainForAgent(agentId).catch((err) => logger.warn({ err: String(err) }, 'queue drain after idle resume failed'));
   }
   if (rows.length) logger.info({ resumed: rows.map((r) => r.id), minutes, allIdleMinutes }, 'auto-resumed the bot on idle human chats');
+  return rows.length;
+}
+
+export const QUEUE_OVERDUE_AI_TEXT: Record<string, string> = {
+  en: 'Sorry for the wait — our CS team is currently serving other customers in the queue. In the meantime, is there anything I can help you with?',
+  tl: 'Pasensya na po sa paghihintay — kasalukuyang may inaasikaso pa pong ibang customer ang aming CS. Habang naghihintay po, may maitutulong po ba ako?',
+  id: 'Mohon maaf menunggu — CS kami sedang melayani antrian pelanggan lain. Sambil menunggu, ada yang bisa saya bantu?',
+};
+
+// Queue-overdue handback (owner 2026-12-12): a customer handed to a human who
+// is still waiting for the FIRST agent reply goes back to the AI once their
+// first unanswered message is older than queue_wait_resume_minutes (default
+// 2), with QUEUE_OVERDUE_AI_TEXT. "Waiting since" is the console's own reply
+// timer (admin/traffic.ts waiting_since), so it fires when the chat has shown
+// red there for that long. Same effect as Resume bot: ai_paused off, agent
+// unassigned (their slot frees and the queue drains).
+// GUARDS (CLAUDE.md 4c):
+//  - Risk handoffs (risk_category) never come back — risk always stays human.
+//  - AI switched off for the chat ('ai-disabled' / 'chatbot-inactive'): the
+//    AI could only hand off again, so those stay queued.
+//  - An agent already replied since the handoff, or someone took the chat
+//    over: a human is on it — left to runHumanIdleResume's longer windows.
+//  - At most ONCE per conversation (no earlier QUEUE_OVERDUE_AI_TEXT): a
+//    customer who asks for a human again after the handback stays queued
+//    instead of being bounced back every 2 minutes.
+// False trigger: agents all busy for 2+ minutes on a case the AI cannot solve
+// — the AI greets, and the customer can ask for an agent again (stays queued).
+// Bypass: set queue_wait_resume_minutes to 0 (off) or higher in Settings.
+export async function runQueueWaitResume(market: string, minutes: number): Promise<number> {
+  if (minutes <= 0) return 0;
+  const conn = await db();
+  const { rows } = await conn.query<{ id: number; assigned_agent_id: number | null }>(
+    `WITH last_h AS (
+       SELECT c.id, c.assigned_agent_id prev_agent, c.taken_over_at,
+              (SELECT max(h.created_at) FROM handoff_audit h WHERE h.conversation_id=c.id) h_at
+         FROM conversations c JOIN markets mk ON mk.id=c.market_id
+        WHERE mk.code=$1 AND c.state='open' AND c.ai_paused
+     ), cand AS (
+       SELECT l.id, l.prev_agent,
+              GREATEST((SELECT min(cm.created_at) FROM messages cm
+                 WHERE cm.conversation_id=l.id AND cm.role='customer'
+                   AND cm.created_at > COALESCE((
+                         SELECT max(r.created_at) FROM messages r
+                          WHERE r.conversation_id=l.id
+                            AND ((r.role='agent' AND NOT COALESCE(r.auto_sent, FALSE)) OR (r.role='bot' AND NOT EXISTS (
+                                  SELECT 1 FROM handoff_audit h WHERE h.conversation_id=l.id AND h.created_at <= r.created_at)))
+                       ), '-infinity'::timestamptz)),
+                COALESCE((SELECT max(ml.at) FROM agent_missed_log ml WHERE ml.conversation_id=l.id), '-infinity'::timestamptz)) waiting_since
+         FROM last_h l
+        WHERE l.h_at IS NOT NULL
+          AND (l.taken_over_at IS NULL OR l.taken_over_at < l.h_at)
+          AND NOT EXISTS (SELECT 1 FROM messages a WHERE a.conversation_id=l.id AND a.role='agent'
+                            AND NOT COALESCE(a.auto_sent, FALSE) AND a.created_at >= l.h_at)
+          AND NOT EXISTS (SELECT 1 FROM handoff_audit h WHERE h.conversation_id=l.id
+                            AND (h.risk_category IS NOT NULL OR h.reason IN ('ai-disabled', 'chatbot-inactive')))
+          AND NOT EXISTS (SELECT 1 FROM messages b WHERE b.conversation_id=l.id AND b.role='bot' AND b.text = ANY($3::text[]))
+     )
+     UPDATE conversations c SET ai_paused = FALSE, assigned_agent_id = NULL
+       FROM cand WHERE c.id=cand.id AND c.ai_paused
+        AND cand.waiting_since IS NOT NULL AND cand.waiting_since <= NOW() - ($2::int * INTERVAL '1 minute')
+     RETURNING c.id, cand.prev_agent assigned_agent_id`,
+    [market.toUpperCase(), minutes, Object.values(QUEUE_OVERDUE_AI_TEXT)],
+  );
+  for (const r of rows) {
+    lastNotifiedQueuePosition.delete(r.id);
+    try {
+      const c = (await conn.query<{ chat: string; channel: string | null; token: string | null; market_id: number }>(
+        `SELECT c.livechat_chat_id chat, c.channel, b.telegram_bot_token token, c.market_id
+           FROM conversations c LEFT JOIN brands b ON b.id = c.brand_id WHERE c.id = $1`, [r.id])).rows[0];
+      if (!c) continue;
+      const lang = await currentReplyLang(r.id);
+      const client = await channelClientFor(c.chat, c.channel, c.token);
+      await runWithLiveChatClient(client, () => sendReply(r.id, c.chat, QUEUE_OVERDUE_AI_TEXT[lang] ?? QUEUE_OVERDUE_AI_TEXT.id!, false, undefined, undefined, true));
+      await emitMetric('pipeline.queue_overdue_resume', c.market_id, { minutes });
+    } catch (err) {
+      logger.warn({ err: String(err), conv: r.id }, 'queue-overdue handback message failed; the bot is still resumed');
+    }
+  }
+  for (const agentId of new Set(rows.map((r) => r.assigned_agent_id).filter((a): a is number => a != null))) {
+    await runQueueDrainForAgent(agentId).catch((err) => logger.warn({ err: String(err) }, 'queue drain after queue-overdue handback failed'));
+  }
+  if (rows.length) logger.info({ resumed: rows.map((r) => r.id), minutes }, 'queue-overdue: handed waiting chats back to the AI');
   return rows.length;
 }
 

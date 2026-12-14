@@ -7,7 +7,10 @@ import { upsertChunks, deleteChunksBySource, listChunkSources } from '../retriev
 import { deleteMediaBySource, insertMedia, type MediaInput } from '../retrieval/media.js';
 import { scrub, hasResidualPii } from './pii-scrub.js';
 import { refineForIngest, generateSearchQuestions } from './refine.js';
+import { ensureCoverage, type Coverage } from './coverage.js';
 import { getKnowledgeAutoclean, getKnowledgeSynthQuestions, getVisionEnabled } from '../config/store.js';
+import { readsAsEnglish } from '../pipeline/stages/detect.js';
+import { readsAsLocal } from '../pipeline/stages/market-lang.js';
 import { describeImageData } from '../pipeline/stages/vision.js';
 import { logger } from '../lib/logger.js';
 import type { KnowledgeCard } from './extract-cards.js';
@@ -31,7 +34,8 @@ export function detectKnowledgeLang(heading: string | null, text: string): 'en' 
   const sample = `${heading ?? ''}\n${text}`;
   if (/\b(TAG|Tagalog)\b/i.test(sample)) return 'tl';
   if (/\b(po|opo|salamat|maaari|paki|pakibigay|pakihintay|maghintay|inyong|kayo|sayo|natin|hindi|walang)\b/i.test(sample)) return 'tl';
-  if (dominantLang(sample) === 'id') return 'id';
+  const dominant = dominantLang(sample);
+  if (dominant === 'id' || (dominant == null && readsAsLocal(sample, 'id') && !readsAsEnglish(sample))) return 'id';
   return 'en';
 }
 
@@ -154,7 +158,7 @@ export interface IngestInput {
 // Ingest one source: chunk, (PII-scrub transcripts), embed, replace-by-source.
 export const REVIEWED_KNOWLEDGE_PREFIX = 'reviewed-knowledge:';
 
-export async function ingestKnowledge(market: string, input: IngestInput): Promise<{ ingested: number; skipped: number }> {
+export async function ingestKnowledge(market: string, input: IngestInput): Promise<{ ingested: number; skipped: number; coverage?: Coverage }> {
   const conn = await db();
   const marketId = (await conn.query<{ id: number }>('SELECT id FROM markets WHERE code=$1', [market.toUpperCase()])).rows[0]?.id;
   if (marketId == null) throw new Error(`market ${market} not found`);
@@ -174,6 +178,15 @@ export async function ingestKnowledge(market: string, input: IngestInput): Promi
     const before = chunks.length;
     chunks = chunks.filter((c) => significantLen(c.text) >= 15);
     skipped += before - chunks.length;
+  }
+  // Completeness: every meaningful source line must sit in a chunk; a dropped
+  // line is stored as-is (src/ingest/coverage.ts). Transcripts are style-only
+  // and PII-scrubbed — not recovered raw.
+  let coverage: Coverage | undefined;
+  if (input.category !== 'transcript') {
+    const r = ensureCoverage(input.text, chunks, (heading, text) => ({ heading, text }));
+    chunks = r.chunks; coverage = r.coverage;
+    if (coverage.recovered) logger.warn({ market, source, ...coverage }, 'knowledge upload: lines missing after refine/chunking were stored as-is');
   }
   if (input.category === 'transcript') {
     // Scrub PII, then drop any chunk where high-confidence PII survives.
@@ -225,7 +238,7 @@ export async function ingestKnowledge(market: string, input: IngestInput): Promi
   // are now superseded and safe to drop.
   if (staleIds.length) await conn.query(`DELETE FROM sop_chunks WHERE id = ANY($1::int[])`, [staleIds]);
   logger.info({ market, category: input.category, source, ingested, skipped, synthQ: !!embedTexts }, 'knowledge ingested');
-  return { ingested, skipped };
+  return { ingested, skipped, coverage };
 }
 
 // Dry-run: show what an upload WOULD produce (chunk count, sample headings,
@@ -272,7 +285,7 @@ export async function ingestCards(
   category: KnowledgeCategory,
   source: string,
   cards: KnowledgeCard[],
-): Promise<{ ingested: number; images: number; skipped: number }> {
+): Promise<{ ingested: number; images: number; skipped: number; coverage: Coverage }> {
   const conn = await db();
   const marketId = (await conn.query<{ id: number }>('SELECT id FROM markets WHERE code=$1', [market.toUpperCase()])).rows[0]?.id;
   if (marketId == null) throw new Error(`market ${market} not found`);
@@ -283,6 +296,7 @@ export async function ingestCards(
   const allChunks: Array<{ intent: string | null; lang: string; company: string | null; heading: string | null; text: string; sourceFile: string; category: string }> = [];
   const media: MediaInput[] = [];
   let skipped = 0;
+  const coverage: Coverage = { lines: 0, recovered: 0 };
 
   const captionImages = category !== 'transcript' && (await getVisionEnabled(market));
   for (const card of cards) {
@@ -298,7 +312,14 @@ export async function ingestCards(
     if (!body) continue;
     // Chunk the card body, but pin every chunk to the card's scenario heading so
     // its media (keyed by heading) always matches at retrieval/send time.
-    for (const c of chunkText(body)) {
+    // Completeness (src/ingest/coverage.ts): a card line no chunk carries is
+    // stored as-is. Transcripts are scrubbed style material — not recovered raw.
+    const cardChunks = chunkText(body);
+    const covered = category === 'transcript'
+      ? { chunks: cardChunks, coverage: { lines: 0, recovered: 0 } }
+      : ensureCoverage(stripImgMarkers(card.text), cardChunks, (h, text) => ({ heading: h, text: h ? `${h}\n${text}` : text }), heading);
+    coverage.lines += covered.coverage.lines; coverage.recovered += covered.coverage.recovered;
+    for (const c of covered.chunks) {
       allChunks.push({ intent: null, lang: detectKnowledgeLang(heading, c.text), company: card.company ?? detectCompany(heading, c.text), heading, text: c.text, sourceFile: src, category });
     }
     // PRIVACY: transcripts are style-only and routinely contain member-submitted
@@ -337,8 +358,9 @@ export async function ingestCards(
   await deleteMediaBySource(marketId, src);
   const ingested = allChunks.length ? await upsertChunks(marketId, allChunks) : 0;
   const images = await insertMedia(marketId, media);
-  logger.info({ market, category, source: src, ingested, images, skipped }, 'knowledge cards ingested');
-  return { ingested, images, skipped };
+  if (coverage.recovered) logger.warn({ market, source: src, ...coverage }, 'knowledge cards: lines missing after refine/chunking were stored as-is');
+  logger.info({ market, category, source: src, ingested, images, skipped, ...coverage }, 'knowledge cards ingested');
+  return { ingested, images, skipped, coverage };
 }
 
 export async function listKnowledge(market: string): Promise<Array<{ source: string; category: string | null; companies: string[]; chunks: number; updatedAt: string }>> {

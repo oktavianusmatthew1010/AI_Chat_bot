@@ -11,6 +11,7 @@ import { businessLabel, businessTypeOf } from './markets';
 import { ConversationModal } from './views';
 import { confirmDialog } from '../lib/dialog';
 import { showToast } from '../lib/toast';
+import { GamificationTab } from './gamification';
 
 const inp = 'w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900';
 const btn = 'px-3 py-1.5 rounded-md text-xs font-medium disabled:opacity-50';
@@ -1047,7 +1048,7 @@ function Broadcast({ campaigns, companies }: { campaigns: Campaign[]; companies:
 }
 
 // ── page ─────────────────────────────────────────────────────────────────────
-type Tab = 'campaigns' | 'ideas' | 'claims' | 'vouchers' | 'rewards' | 'customers' | 'players' | 'broadcast';
+type Tab = 'campaigns' | 'gamification' | 'ideas' | 'claims' | 'vouchers' | 'rewards' | 'customers' | 'players' | 'broadcast';
 export function CampaignsPage({ canEdit, canReview }: { canEdit: boolean; canReview: boolean }) {
   const [tab, setTab] = useState<Tab>(canEdit ? 'campaigns' : 'claims');
   const [list, setList] = useState<Campaign[] | null>(null);
@@ -1066,6 +1067,7 @@ export function CampaignsPage({ canEdit, canReview }: { canEdit: boolean; canRev
   const pending = (list ?? []).reduce((s, c) => s + (c.pending ?? 0), 0);
   const tabs: Array<{ id: Tab; label: string; show: boolean }> = [
     { id: 'campaigns', label: 'Campaign', show: true },
+    { id: 'gamification', label: 'Gamification', show: true },
     { id: 'ideas', label: L('Ide campaign', 'Campaign ideas'), show: canEdit },
     { id: 'claims', label: `${L('Klaim', 'Claims')}${pending ? ` (${pending})` : ''}`, show: true },
     { id: 'vouchers', label: 'Voucher', show: true },
@@ -1155,6 +1157,7 @@ export function CampaignsPage({ canEdit, canReview }: { canEdit: boolean; canRev
           </div>
         </div>
       )}
+      {tab === 'gamification' && <GamificationTab canEdit={canEdit} companies={companies.map((c) => ({ id: c.id, name: c.name }))} />}
       {tab === 'claims' && <Claims campaigns={list ?? []} canReview={canReview} canEdit={canEdit} />}
       {tab === 'vouchers' && <Vouchers campaigns={list ?? []} canEdit={canEdit} />}
       {tab === 'rewards' && <Rewards canEdit={canEdit} canReview={canReview} companies={companies} />}

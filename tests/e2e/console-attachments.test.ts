@@ -49,13 +49,12 @@ test('a PDF-only customer message is stored for the agent and answered with the 
   const cust = detail!.messages.filter((m) => m.role === 'customer');
   expect(cust).toHaveLength(1);
   expect(cust[0]!.attachments).toEqual([{ type: 'application/pdf', url: 'https://cdn.files-text.com/x/receipt.pdf', filename: 'receipt.pdf' }]);
-  // No AI answer — only the "received your PDF" card with End chat | Continue to human.
+  // With no online agent, the received-file card offers only End chat.
   expect(detail!.messages.filter((m) => m.role === 'bot').map((m) => m.text)).toEqual(["We've received your PDF file. 📄 What issue can I help you with?"]);
   const card = mock.recorded.find((r) => r.action === 'send_event' && (r.body as { chat_id: string }).chat_id === 'att-1'
     && (r.body as { event: { type: string } }).event.type === 'rich_message');
   const buttons = (card!.body as { event: { elements: Array<{ buttons: Array<{ text: string; postback_id: string }> }> } }).event.elements[0]!.buttons;
-  expect(buttons.map((x) => x.text)).toEqual(['End chat', 'Continue to human']);
-  expect(buttons[1]!.postback_id).toMatch(/^talk_to_human:\d+$/);
+  expect(buttons.map((x) => x.text)).toEqual(['End chat']);
 });
 
 test('inline images are served as bytes by the attachment route, scoped to their conversation', async () => {

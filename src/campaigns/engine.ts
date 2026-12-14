@@ -213,6 +213,8 @@ export interface TurnInput {
   market: string; company: string | null | undefined; convId: number; chatKey: string; text: string; lang: Lang; username?: string | null; name?: string | null; now?: Date;
   /** WhatsApp / Telegram / LINE: no game card in the chat — SPIN answers with a one-time mini-game link (src/campaigns/play.ts). */
   playLinkBase?: string | null;
+  /** Public base URL for the Paspor Stempel page (every channel, the widget included). */
+  pageLinkBase?: string | null;
 }
 /**
  * The animated card the web widget shows with the reply (admin owner
@@ -278,6 +280,12 @@ export async function campaignTurn(i: TurnInput): Promise<TurnResult | null> {
   }
 
   const live = await liveCampaigns(scope, ctx.now);
+  // Paspor Stempel (passport.ts): MAIN / PROGRES / a stamp code.
+  const pass = live.filter((x) => x.type === 'passport');
+  if (pass.length) {
+    const r = await passportTurn(norm, pass, ctx, i);
+    if (r) return r;
+  }
   if (cmd === 'points') {
     const p = await player(scope.marketId, ck);
     if (!p && !live.length) return null;
@@ -287,8 +295,9 @@ export async function campaignTurn(i: TurnInput): Promise<TurnResult | null> {
     return { text: T.points[i.lang](p?.points ?? 0, levelOf(p?.lifetime ?? p?.points ?? 0), p?.streak ?? 0, rank, live, extras), kind: 'points' };
   }
   if (cmd === 'events') {
-    if (!live.length) return null;
-    return { text: T.eventList[i.lang](live), kind: 'events' };
+    const mine = await passportVouchers(scope.marketId, ck, i.lang);
+    if (!live.length && !mine) return null;
+    return { text: [live.length ? T.eventList[i.lang](live) : '', mine].filter(Boolean).join('\n\n'), kind: 'events' };
   }
 
   let c: Campaign | undefined;
@@ -334,6 +343,68 @@ export async function campaignTurn(i: TurnInput): Promise<TurnResult | null> {
     const reveal = a.code ?? (c!.rewardLabel || null);
     return { text: T.claimed[i.lang](c!, a), kind: `claim-${a.status}`, ...(reveal ? { game: { kind: 'scratch' as const, title: c!.name, reveal, sub: a.code ? (c!.rewardLabel || '') : (i.lang === 'en' ? 'waiting for verification' : 'menunggu verifikasi') } } : {}) };
   });
+}
+
+// ── Paspor Stempel in chat (passport.ts) ─────────────────────────────────────
+// GUARD (rule 4c): a BARE code-looking message (5 characters, e.g. "K7Q2M")
+// counts only when it IS today's code of a live passport — otherwise it is
+// left to the normal pipeline untouched (it may be a username) and never
+// counted as a wrong attempt. "STEMPEL <kode>" is explicit: a mismatch is
+// answered and counted (max 5 a day). False trigger: a username that happens
+// to equal today's 5-character code. Bypass: none needed (1 in ~28 million).
+async function passportTurn(norm: string, pass: Campaign[], ctx: Ctx, i: TurnInput): Promise<TurnResult | null> {
+  const P = await import('./passport.js');
+  const { isPlayCommand, isProgressCommand, stampCodeCandidate } = await import('./passport-rules.js');
+  const play = isPlayCommand(norm), progress = isProgressCommand(norm);
+  const cand = !play && !progress ? stampCodeCandidate(norm) : null;
+  if (!play && !progress && !cand) return null;
+  const base = (i.pageLinkBase ?? i.playLinkBase ?? '').replace(/\/+$/, '');
+  let c = pass[0]!;
+  if (cand && !cand.explicit) {
+    const today = localDate(ctx.now, c.timezone);
+    const hit = await (async () => { for (const x of pass) if ((await P.stampCodeFor(x.id, today)) === cand.code) return x; return null; })();
+    if (!hit) return null;
+    c = hit;
+  }
+  if (await riskBlocked(ctx.scope.marketId, ctx.chatKey)) return { text: T.notAvailable[i.lang], kind: 'rg-blocked' };
+  const ck = await accountKey(ctx.scope.marketId, ctx.chatKey);
+  const link = async () => (base ? `${base}/g/${await P.createPageToken(c, ctx)}` : null);
+  const tz = c.timezone;
+  if (cand) {
+    if (cand.explicit && pass.length > 1) {
+      const today = localDate(ctx.now, tz);
+      for (const x of pass) if ((await P.stampCodeFor(x.id, today)) === cand.code) { c = x; break; }
+    }
+    const r = await P.stamp(c, ctx, { code: cand.code, autoJoin: true });
+    const p = r.ok ? r.passport : await P.passportOf(c.id, ck);
+    const cfg = p ? await P.versionConfig(c.id, p.version) : null;
+    return { text: P.stampReply(r, cfg, i.lang, tz, r.ok && !r.completed ? await link() : null), kind: r.ok ? (r.completed ? 'passport-complete' : 'passport-stamp') : `passport-${r.reason}` };
+  }
+  const p = await P.passportOf(c.id, ck);
+  if (progress) {
+    if (!p) return { text: i.lang === 'en' ? 'You have no passport yet. Type MAIN to start.' : 'Kamu belum punya paspor. Ketik MAIN untuk mulai.', kind: 'passport-progress-none' };
+    const cfg = await P.versionConfig(c.id, p.version);
+    if (!cfg) return null;
+    return { text: P.progressLine(cfg, p, i.lang, tz), kind: 'passport-progress' };
+  }
+  // MAIN: the passport page link (joining happens on the page, after the terms).
+  const url = await link();
+  if (!url) return null;
+  const v = p?.version ?? (await P.liveVersion(c.id));
+  if (!v) return null;
+  const cfg = await P.versionConfig(c.id, v);
+  if (!cfg) return null;
+  const head = p ? P.progressLine(cfg, p, i.lang, tz) : (i.lang === 'en' ? `📒 ${c.name}: collect ${cfg.rules.target} stamps for ${cfg.reward.title}.` : `📒 ${c.name}: kumpulkan ${cfg.rules.target} stempel untuk ${cfg.reward.title}.`);
+  return { text: `${head}\n${i.lang === 'en' ? 'Open your passport' : 'Buka paspor kamu'}: ${url}\n${i.lang === 'en' ? 'Got a stamp code from the cashier? Type it here.' : 'Punya kode stempel dari kasir? Ketik di sini.'}`, kind: p ? 'passport-link' : 'passport-invite' };
+}
+async function passportVouchers(marketId: number, ck: string, lang: Lang): Promise<string | null> {
+  const r = (await (await db()).query<{ name: string; code: string; exp: string | null; used: string | null }>(
+    `SELECT c.name, p.voucher_code code, v.expires_at exp, v.used_at used FROM campaign_passports p JOIN campaigns c ON c.id = p.campaign_id
+       LEFT JOIN campaign_vouchers v ON v.claim_id = p.claim_id
+      WHERE p.market_id = $1 AND p.customer_key = $2 AND p.voucher_code IS NOT NULL ORDER BY p.completed_at DESC LIMIT 5`, [marketId, ck])).rows;
+  if (!r.length) return null;
+  const fmt = (d: string | null) => (d ? new Date(d).toISOString().slice(0, 10) : '-');
+  return (lang === 'en' ? '🎟️ Your vouchers:\n' : '🎟️ Voucher kamu:\n') + r.map((x) => `• ${x.name}: ${x.code} — ${x.used ? (lang === 'en' ? 'used' : 'sudah dipakai') : `${lang === 'en' ? 'valid until' : 'berlaku s/d'} ${fmt(x.exp)}`}`).join('\n');
 }
 
 // ── saving points: SIMPAN POIN (identity.ts) ─────────────────────────────────
@@ -382,7 +453,7 @@ function quizGame(c: Campaign, idx: number): GamePayload | undefined {
 /** The spin for a customer — the chat turn (widget) or the mini-game page (text channels). Caller holds the lock + checked eligibility. */
 export async function spinFor(c: Campaign, ctx: Ctx): Promise<TurnResult> { return spin(c, ctx); }
 export type { Ctx as CampaignCtx };
-export { eligibility as campaignEligibility, withLock as withCampaignLock };
+export { eligibility as campaignEligibility, withLock as withCampaignLock, award as awardFor };
 
 async function spin(c: Campaign, ctx: Ctx): Promise<TurnResult> {
   const prizes: SpinPrize[] = c.config.prizes ?? [];

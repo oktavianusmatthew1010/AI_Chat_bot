@@ -63,6 +63,12 @@ const SYSTEM =
   '("my deposit didn\'t go through and I can\'t log in") refers to THEIR problems in the order they listed them ' +
   '(second one = the login problem) — unless the assistant\'s last message was itself a numbered list of options. ' +
   'Never map it onto parts of the assistant\'s request (e.g. "username" vs "screenshot"). ' +
+  '8) A short or casual question about the business itself is EXPANDED into the full question a customer of this ' +
+  'business means, naming the company from the history when there is one: after "what is RRFX?", "sudah ada ijin" / ' +
+  '"licensed?" = "Is RRFX licensed and regulated?"; for a trading / brokerage business "hari ini libur gak" / ' +
+  '"market today?" = "Is the market open today, or is today a market holiday? What are the trading hours?". ' +
+  'standaloneQuery is ALWAYS the customer\'s own question — never a question back to the customer such as ' +
+  '"What permission are you referring to?" (owner 2026-12-13, RRFX chat 4244). ' +
   '6) subQuestions: if the latest message asks two or more DIFFERENT things, list each one as its own standalone ' +
   'English question (resolved against the history the same way). For a single question return [].';
 

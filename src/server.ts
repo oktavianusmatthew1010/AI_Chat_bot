@@ -17,7 +17,7 @@ import { registerAdminApi } from './admin/api.js';
 import { registerMonitoring } from './admin/monitoring.js';
 import { normalizeCompanyDb, getCompanyAvatar } from './admin/companies.js';
 import { liveChatClient } from './connectors/livechat/client.js';
-import { getIdleFollowupMinutes, getIdleCloseAfterMinutes, getAiIdleArchiveMinutes, getHumanIdleCloseMinutes, getHumanIdleResumeMinutes, getHumanChatIdleResumeMinutes, getAiPersona, getAiName, getFeedbackSurveyEnabled, feedbackSurveyConfig } from './config/store.js';
+import { getIdleFollowupMinutes, getIdleCloseAfterMinutes, getAiIdleArchiveMinutes, getHumanIdleCloseMinutes, getHumanIdleResumeMinutes, getHumanChatIdleResumeMinutes, getQueueWaitResumeMinutes, getAiPersona, getAiName, getFeedbackSurveyEnabled, feedbackSurveyConfig } from './config/store.js';
 import { verifyTelegramSecret } from './connectors/telegram/webhook-verify.js';
 import { normalizeTelegramUpdate, telegramChatKey } from './connectors/telegram/normalize.js';
 import { telegramClient } from './connectors/telegram/client.js';
@@ -664,6 +664,8 @@ export function chatbotPluginJs(): string {
         surveyShown = true;
         renderSurveyCard(surveyCardConfig, submitSurvey);
       } else {
+        await refreshMenu();
+        if (lastBotAt !== nudgeTurn) return;
         renderChips(liveSupport ? IDLE_FOLLOWUP_CHIPS : IDLE_FOLLOWUP_CHIPS.slice(0, 1), function (item) {
           if (item.action === 'close') {
             clearQuickReplies();
@@ -714,16 +716,21 @@ export function chatbotPluginJs(): string {
   // Suggested Services; src/lib/quick-menu-store.ts — the brand's copy, else
   // its market's menu, else the built-in tree for the home market only).
   // Loaded once when the widget starts; an empty menu shows no grid.
-  var QUICK_REPLIES = [], menuLoaded = false, liveSupport = true;
-  var menuReady = fetch(origin + '/chatbot/menu?market=' + encodeURIComponent(market) + (company ? '&company=' + encodeURIComponent(company) : ''))
+  var QUICK_REPLIES = [], menuLoaded = false, liveSupport = false;
+  function refreshMenu() {
+    return fetch(origin + '/chatbot/menu?market=' + encodeURIComponent(market) + (company ? '&company=' + encodeURIComponent(company) : ''))
     .then(function (res) { return res.json(); })
     .then(function (json) {
       if (!json || !json.ok) return;
       if (Array.isArray(json.menu)) QUICK_REPLIES = json.menu;
-      liveSupport = json.liveSupport !== false;
+      liveSupport = json.liveSupport === true;
+      var buttons = log.querySelectorAll('[data-live-agent-button]');
+      for (var i = 0; i < buttons.length; i++) buttons[i].hidden = !liveSupport;
     })
-    .catch(function () { /* no menu this time — typing still works */ })
+    .catch(function () { /* typing still works when the menu request fails */ })
     .then(function () { menuLoaded = true; });
+  }
+  var menuReady = refreshMenu();
   // Shown under the idle-nudge follow-up ("Is there anything else I can help
   // you with?") instead of the main topic menu — a customer who's gone quiet
   // gets a quick way to say "no" (close out) or ask for a human, rather than
@@ -898,7 +905,7 @@ export function chatbotPluginJs(): string {
   // renders a cards rich_message: one bot bubble with the question and its
   // buttons inside. Tapping one disables the whole card (it's a one-shot
   // choice) and sends the label as the next message, like any chip.
-  function addShortcutCard(title, labels) {
+  function addShortcutCard(title, labels, humanLabel) {
     var btns = document.createElement('div');
     btns.className = 'ai-cs-card-btns';
     labels.forEach(function (label) {
@@ -906,6 +913,7 @@ export function chatbotPluginJs(): string {
       b.type = 'button';
       b.className = 'ai-cs-card-btn';
       b.textContent = label;
+      if (label === humanLabel) b.setAttribute('data-live-agent-button', '');
       b.onclick = function () {
         var all = btns.querySelectorAll('button');
         for (var i = 0; i < all.length; i++) all[i].disabled = true;
@@ -1138,7 +1146,7 @@ export function chatbotPluginJs(): string {
       var bubbles = log.querySelectorAll('.ai-cs-msg .ai-cs-text');
       var lastBubble = bubbles.length ? bubbles[bubbles.length - 1] : null;
       if (lastBubble && lastBubble.textContent === h.card.title) { var rowEl = lastBubble.closest('.ai-cs-row'); if (rowEl) rowEl.remove(); }
-      addShortcutCard(h.card.title, h.card.buttons);
+      addShortcutCard(h.card.title, h.card.buttons, h.card.buttons.length > 1 ? h.card.buttons[1] : null);
     }
     if (msgs[msgs.length - 1].role === 'customer') markUserTurn(); else markBotTurn();
     return true;
@@ -1488,6 +1496,7 @@ ${GAMES_JS}
     if (!sharedTyping) sharedTyping = addTyping();
     var thinking = { remove: function () { if (pendingTexts.length <= 1 && sharedTyping) { sharedTyping.remove(); sharedTyping = null; } } };
     try {
+      var refreshedMenu = refreshMenu();
       var res;
       if (img) {
         var fd = new FormData();
@@ -1549,7 +1558,7 @@ ${GAMES_JS}
         // actually waiting on an answer to.
         clearQuickReplies();
         if (r.humanShortcut) {
-          addShortcutCard(r.humanShortcutTitle, r.humanShortcutClose ? [r.humanShortcutClose, r.humanShortcut] : [r.humanShortcut]);
+          addShortcutCard(r.humanShortcutTitle, r.humanShortcutClose ? [r.humanShortcutClose, r.humanShortcut] : [r.humanShortcut], r.humanShortcut);
         }
         // A pending yes/no (e.g. "is this receipt detail correct?") takes over
         // the chip row for this turn instead of the normal topic menu — tapping
@@ -1560,6 +1569,7 @@ ${GAMES_JS}
           surveyShown = true;
           renderSurveyCard(r.surveyCard, submitSurvey, true);
         } else {
+          await refreshedMenu;
           addQuickReplies(true);
         }
       }
@@ -1836,6 +1846,9 @@ export async function buildServer(): Promise<FastifyInstance> {
     return reply.header('cache-control', 'no-store').code(r.ok || r.state ? 200 : 404).send(r);
   });
 
+  // Paspor Stempel page (/g/<token>, src/campaigns/passport-routes.ts).
+  (await import('./campaigns/passport-routes.js')).registerPassportPageRoutes(app);
+
   app.get('/chatbot', async (_req, reply) => {
     return reply.header('content-type', 'text/html; charset=utf-8').send(chatbotPage());
   });
@@ -1937,10 +1950,12 @@ export async function buildServer(): Promise<FastifyInstance> {
     const company = req.query.company?.slice(0, 80) || null;
     const market = (req.query.market || instanceMarket()).slice(0, 10).toUpperCase();
     const own = (await companyMarket(market, company))?.code ?? market;
-    const [menu, live, hours] = await Promise.all([
+    const { companyTeamHasAcceptingAgent } = await import('./admin/team.js');
+    const [menu, live, hours, acceptingAgent] = await Promise.all([
       menuForCompany(company, market), getConfig<boolean>(own, 'live_support_enabled'), businessHoursForMarket(own, company),
+      company ? companyTeamHasAcceptingAgent(own, company) : false,
     ]);
-    const liveSupport = live !== false && (!hours?.aiOutsideHours || isOpenAt(hours));
+    const liveSupport = acceptingAgent && live !== false && (!hours?.aiOutsideHours || isOpenAt(hours));
     const hideLiveAgent = (nodes: typeof menu): typeof menu => nodes.flatMap((node) => {
       if (node.subs?.length) {
         const subs = hideLiveAgent(node.subs);
@@ -2214,10 +2229,11 @@ export async function buildServer(): Promise<FastifyInstance> {
       )).rows[0];
       let card: { title: string; buttons: string[] } | null = null;
       if (cardRow?.shortcut_card && cardRow.shortcut_card_at && (!cardRow.newest || cardRow.shortcut_card_at >= cardRow.newest)) {
-        const { HUMAN_SHORTCUT_CARD, FILE_RECEIVED_CARD } = await import('./pipeline/index.js');
+        const { HUMAN_SHORTCUT_CARD, FILE_RECEIVED_CARD, customerLiveSupportAvailable } = await import('./pipeline/index.js');
         const set = cardRow.shortcut_card === 'file' ? FILE_RECEIVED_CARD : HUMAN_SHORTCUT_CARD;
-        const c = set[cardRow.reply_lang === 'tl' ? 'tl' : 'en'] ?? set.en!;
-        card = { title: c.title, buttons: cardRow.shortcut_card === 'close_only' ? [c.close] : [c.close, c.human] };
+        const c = set[cardRow.reply_lang ?? 'en'] ?? set.en!;
+        const showHuman = cardRow.shortcut_card !== 'close_only' && await customerLiveSupportAvailable(conv.id);
+        card = { title: c.title, buttons: showHuman ? [c.close, c.human] : [c.close] };
       }
       return {
         ok: true,
@@ -3384,6 +3400,15 @@ export async function startServer(): Promise<FastifyInstance> {
       // message for human_idle_resume_minutes, or answered by an agent and
       // then silent on both sides for human_chat_idle_resume_minutes (risk
       // chats never — see runHumanIdleResume), then every closed chat.
+      // Queue-overdue handback (owner 2026-12-12): still waiting for the first
+      // agent reply after queue_wait_resume_minutes → back to the AI (guards
+      // in runQueueWaitResume).
+      try {
+        const { runQueueWaitResume } = await import('./pipeline/index.js');
+        await runQueueWaitResume(market, await getQueueWaitResumeMinutes(market));
+      } catch (err) {
+        logger.warn({ err: String(err) }, 'queue-overdue handback sweep failed');
+      }
       try {
         const { runHumanIdleResume } = await import('./pipeline/index.js');
         await runHumanIdleResume(market, await getHumanIdleResumeMinutes(market), await getHumanChatIdleResumeMinutes(market));

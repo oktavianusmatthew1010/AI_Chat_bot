@@ -1,7 +1,7 @@
 // FAQ fast path (owner 2026-11-17: reply under 3 s).
 import { describe, it, expect } from 'vitest';
 import { extractFaqPairs, normalizeQuestion } from '../../src/retrieval/faq.js';
-import { faqMatchIsConfident } from '../../src/pipeline/stages/faq-fast.js';
+import { faqMatchIsConfident, rrfxFaqHeading } from '../../src/pipeline/stages/faq-fast.js';
 
 const CSV = [
   'Category,Title,Content Update (Service),Content Update (Sales),Status',
@@ -38,5 +38,15 @@ describe('fast-path confidence rule', () => {
     expect(faqMatchIsConfident(m(0.776, 0.03))).toBe(false);   // "syarat buka akun live" → wrong question
     expect(faqMatchIsConfident(m(0.666, 0.072))).toBe(false);  // "cara cancel withdrawal"
     expect(faqMatchIsConfident(null)).toBe(false);
+  });
+});
+
+describe('RRFX exact SOP questions', () => {
+  it('matches RRFX widgets without accepting another market, brand or question', () => {
+    expect(rrfxFaqHeading('PH', 'RRFX1', 'Apa Itu RRFX?')).toBe('Apa Itu RRFX?');
+    expect(rrfxFaqHeading('PH', 'RRFX', 'Apa manfaat akun demo RRFX?')).toBe('Manfaat Akun Demo');
+    expect(rrfxFaqHeading('JAVA', 'RRFX1', 'Apa Itu RRFX?')).toBeUndefined();
+    expect(rrfxFaqHeading('PH', 'WINMAYA', 'Apa Itu RRFX?')).toBeUndefined();
+    expect(rrfxFaqHeading('PH', 'RRFX1', 'Apa itu RRFX dan berapa bonusnya?')).toBeUndefined();
   });
 });

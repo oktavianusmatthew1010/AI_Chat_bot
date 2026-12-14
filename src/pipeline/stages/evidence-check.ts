@@ -31,6 +31,7 @@ const SYSTEM = [
   'Answer grounded=false when the draft states a specific fact, number, link, or policy that does NOT appear anywhere in CONTEXT.',
   '',
   'Do NOT judge topic match, tone, or whether the draft actually answers the customer\'s question — only whether its factual claims are supported by CONTEXT.',
+  'A yes/no verdict on whether something is allowed, permitted, supported or available (e.g. "using an EA is allowed") IS a concrete policy claim: grounded=false unless CONTEXT states it for that situation.',
   'A draft with no concrete claims at all (a greeting, an acknowledgement, a clarifying question, or a polite decline) is always grounded=true — there is nothing to hallucinate.',
   'When genuinely unsure, answer grounded=true.',
   'Respond with a single JSON object.',

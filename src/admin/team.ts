@@ -460,6 +460,22 @@ export async function teamHasAcceptingAgent(conversationId: number): Promise<boo
   return !!row?.ok;
 }
 
+/** Presence for a company's widget before it has created a conversation. */
+export async function companyTeamHasAcceptingAgent(market: string, company: string): Promise<boolean> {
+  const online = await onlineAcceptingIds();
+  if (!online.length) return false;
+  const { rows } = await (await db()).query<{ ok: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM brands b JOIN markets m ON m.id = b.market_id
+         JOIN team_agent_groups tag ON tag.group_id = b.assigned_team_group_id
+         JOIN team_agents a ON a.id = tag.agent_id
+       WHERE m.code = $1 AND lower(b.name) = lower($2)
+         AND a.status = 'accepting' AND a.id = ANY($3::int[])
+     ) ok`, [market, company, online],
+  );
+  return rows[0]?.ok === true;
+}
+
 // True when the conversation is already assigned to this agent, OR it's
 // still untouched by any human (assigned_agent_id IS NULL) and its brand is
 // run by the agent's own team group — i.e. still-on-bot traffic for their

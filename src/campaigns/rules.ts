@@ -1,8 +1,9 @@
+import { validatePassportConfig } from './passport-rules.js';
 // Campaign rules — pure, deterministic, unit-tested (tests/unit/campaigns.test.ts).
 // No LLM ever decides who may claim, what is won or how many points are given
 // (CLAUDE.md: deterministic code for anything that decides a reward).
 
-export type CampaignType = 'claim' | 'spin' | 'checkin' | 'quiz';
+export type CampaignType = 'claim' | 'spin' | 'checkin' | 'quiz' | 'passport';
 export type RewardMode = 'voucher' | 'manual' | 'none';
 export type LimitPeriod = 'once' | 'day' | 'week';
 
@@ -235,6 +236,11 @@ export function validateConfig(type: CampaignType, raw: unknown): { ok: true; co
     if (!questions.length) return { ok: false, reason: 'Kuis butuh minimal 1 pertanyaan dengan 2 pilihan.' };
     if (questions.some((q) => q.answer >= q.options.length)) return { ok: false, reason: 'Jawaban benar harus salah satu pilihan.' };
     return { ok: true, config: { questions: questions.slice(0, 10), passScore: Math.min(questions.length, Math.max(1, int(c.passScore, questions.length))), pointsPerCorrect: int(c.pointsPerCorrect, 10) } };
+  }
+  if (type === 'passport') {
+    // Paspor Stempel: its own shape (passport-rules.ts), stored as the whole config.
+    const r = validatePassportConfig(raw);
+    return r.ok ? { ok: true, config: r.config as unknown as CampaignConfig } : r;
   }
   return { ok: true, config: {} };
 }

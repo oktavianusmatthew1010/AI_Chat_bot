@@ -1,6 +1,6 @@
 {
   "name": "ai-cs-platform",
-  "version": "1.45.56",
+  "version": "1.46.0",
   "private": true,
   "type": "module",
   "description": "Multi-market AI customer-service platform (iGaming). Pluggable BO adapters, LiveChat connector, RAG over SOPs, deterministic KYC, tiered de-escalation.",
@@ -55,6 +55,7 @@
     "pino": "^9.5.0",
     "pino-pretty": "^13.0.0",
     "playwright-core": "1.47.2",
+    "sharp": "^0.33.5",
     "tsx": "^4.19.2",
     "ws": "^8.21.0",
     "xlsx": "^0.18.5",

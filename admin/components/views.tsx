@@ -2631,6 +2631,7 @@ export function Settings({ canEdit }: { canEdit: boolean }) {
             <Field label="Nudge after this many minutes of silence" hint="If the customer goes quiet this long after the AI's last reply, it proactively asks “anything else I can help with?”"><Slider k="idle_followup_minutes" def={5} min={1} max={120} step={1} /></Field>
             <Field label="Auto-close if still silent (minutes after the nudge)" hint="AI chats: if there's still no reply this many minutes after the nudge above, the chat is auto-closed."><Slider k="idle_close_after_minutes" def={30} min={1} max={120} step={1} /></Field>
             <Field label="Human chats: auto-close if the customer is silent (minutes)" hint="When a human agent is handling the chat and the customer doesn't reply this many minutes after the agent's last message, the chat is auto-closed."><Slider k="human_idle_close_minutes" def={5} min={1} max={120} step={1} /></Field>
+            <Field label="Waiting for an agent: hand back to the AI after (minutes)" hint="If a customer handed to a human still has no agent reply after this many minutes (the red reply timer), the AI takes the chat back and says CS is serving a queue — “Sambil menunggu, ada yang bisa saya bantu?”. Once per chat; risk escalations and chats with the AI switched off always stay with a human. 0 = off."><Slider k="queue_wait_resume_minutes" def={2} min={0} max={30} step={1} /></Field>
             <Field label="Human chats: auto-resume the bot if no agent replies (minutes)" hint="When a chat is with a human but no agent has written for this many minutes, the bot takes it back (same as clicking Resume bot); if the customer was waiting they're told the AI is back. Ended chats always resume the bot. Risk escalations always stay with a human. 0 = off."><Slider k="human_idle_resume_minutes" def={30} min={0} max={240} step={5} /></Field>
             <Field label="Human chats: auto-resume the bot when both sides go quiet (minutes)" hint="After an agent has replied, if neither the customer nor the agent writes for this many minutes, the bot takes the chat back. Chats still waiting for their first agent reply use the setting above. Risk escalations always stay with a human. 0 = off."><Slider k="human_chat_idle_resume_minutes" def={5} min={0} max={60} step={1} /></Field>
             <Field label="Ask for a 1–5 ⭐ rating when the chat closes" hint="When the customer says thanks/bye, the AI asks them to rate the chat 1–5 (a comment is optional). Ratings show on Reports."><Toggle k="csat_enabled" def={true} /></Field>
@@ -2659,6 +2660,7 @@ export function Settings({ canEdit }: { canEdit: boolean }) {
               <Field label="Agents work in this console" hint="On: handoffs go to the console's own queue and are NOT sent to LiveChat agents. If nobody on the brand's team is accepting, the chat still goes to LiveChat. Off = also send every handoff to LiveChat (previous behaviour)."><Toggle k="console_agent_routing" def={false} /></Field>
               <Field label="AI chatbot on" hint="Off: the AI stops answering in this market — every chat goes straight to the CS team (like an Inactive brand)."><Toggle k="ai_enabled" def={true} /></Field>
               <Field label="Live support (CS) on" hint="Off: chats are not handed to the CS team; the customer is told live chat is unavailable and the AI keeps helping. Risk cases (disputes, threats, self-harm…) still always go to a human."><Toggle k="live_support_enabled" def={true} /></Field>
+              <Field label="AI tetap menjawab saat CS tidak aktif" hint="Active: saat CS offline, di luar jam operasional, atau Live support Off, pertanyaan yang biasanya diteruskan ke CS tetap dijawab AI — hanya jika jawabannya ada di KB dan lolos pemeriksaan bukti. Pertanyaan data akun dan kasus risiko tetap ke manusia. Not active: nasabah diberi tahu CS tidak tersedia (perilaku lama)."><ActiveSel k="ai_answer_when_cs_off" def={false} /></Field>
               <Field label="Agent name the customer sees after a take-over / hand-over" hint="First agent = the customer keeps seeing the name of the agent who had the chat first. Current agent = the name changes to whoever handles the chat now (e.g. CS Java → CS Java 2)."><Seg k="customer_agent_name_mode" def="first" opts={[['first', 'First agent'], ['current', 'Current agent']]} /></Field>
               <Field label="Send to LiveChat if not taken within (minutes)" hint="With console routing on: a waiting chat nobody has taken after this long is also sent to LiveChat agents. 0 = never."><NumInput k="console_queue_fallback_minutes" def={5} step={1} min={0} /></Field>
               <Field label="Auto FRT" hint="Sends one welcome message when a human agent is assigned. For JAVA, the welcome follows the conversation language."><ActiveSel k="auto_frt_enabled" def={false} /></Field>
@@ -3610,6 +3612,13 @@ function GapRow({ gap, onDone, onFail }: { gap: { question: string; count: numbe
   );
 }
 
+// Upload completeness (src/ingest/coverage.ts): every meaningful line of the file is checked against the stored chunks.
+function coverageNote(c?: { lines: number; recovered: number }): string {
+  if (!c || !c.lines) return '';
+  return c.recovered
+    ? ` ✓ ${c.lines}/${c.lines} baris tersimpan (${c.recovered} baris disimpan apa adanya karena tidak terbaca otomatis).`
+    : ` ✓ ${c.lines}/${c.lines} baris tersimpan.`;
+}
 function KnowledgeCard({ cat, title, help, canEdit, sources, onView, onDone, onFail, onDelete }: {
   cat: string; title: string; help: string; canEdit: boolean;
   sources: Array<{ source: string; companies?: string[]; chunks: number; updatedAt: string }>;
@@ -3640,7 +3649,7 @@ function KnowledgeCard({ cat, title, help, canEdit, sources, onView, onDone, onF
     if (r?.cancelled) return; // text kept in the box so it can be edited
     if (r?.ok === false) { onFail(r.reason ?? 'Upload failed'); return; }
     setText(''); setSource('');
-    onDone(`${title}: ${r.ingested} chunk(s) added${r.variant ? ` as answer variant “${r.variant.label}”` : ''}${r.skipped ? `, ${r.skipped} skipped (PII)` : ''}.`);
+    onDone(`${title}: ${r.ingested} chunk(s) added${r.variant ? ` as answer variant “${r.variant.label}”` : ''}${r.skipped ? `, ${r.skipped} skipped (PII)` : ''}.${coverageNote(r.coverage)}`);
   };
   const onFile = async (f: File) => {
     setBusy(true);
@@ -3650,7 +3659,7 @@ function KnowledgeCard({ cat, title, help, canEdit, sources, onView, onDone, onF
     if (r?.cancelled) return;
     if (r?.ok === false) { onFail(r.reason ?? 'Upload failed'); return; }
     setSource('');
-    onDone(`${title}: “${r.source ?? f.name}” → ${r.ingested} chunk(s)${r.skipped ? `, ${r.skipped} skipped (PII)` : ''}.`);
+    onDone(`${title}: “${r.source ?? f.name}” → ${r.ingested} chunk(s)${r.skipped ? `, ${r.skipped} skipped (PII)` : ''}.${coverageNote(r.coverage)}`);
   };
 
   return (

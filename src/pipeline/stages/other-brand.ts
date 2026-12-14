@@ -40,8 +40,10 @@ export function namesOtherBrand(text: string | null | undefined, ownCompany: str
   const t = (text || '').trim();
   if (!t) return null;
   const own = ownCompany ? norm(ownCompany) : '';
+  // The production RRFX widget uses RRFX1 as its internal company name.
+  const publicBrand = own === 'rrfx1' ? 'rrfx' : own;
   for (const c of candidates) {
-    if (own && norm(c) === own) continue;
+    if (own && (norm(c) === own || norm(c) === publicBrand)) continue;
     const re = brandPattern(c);
     if (re && re.test(t)) return c.trim();
     if (BRAND_ALIASES[norm(c)]?.test(t)) return c.trim();

@@ -343,6 +343,12 @@ export function CreateSupportTicketModal({ conversationId, meta, onClose, onCrea
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const total = picked.length + files.length;
+  const maxFileBytes = 25 * 1024 * 1024;
+  const updateFiles = (next: File[]) => {
+    const oversized = next.find((file) => file.size > maxFileBytes);
+    setFiles(next.filter((file) => file.size <= maxFileBytes));
+    setErr(oversized ? `${oversized.name}: file melebihi 25 MB.` : '');
+  };
   useEffect(() => {
     if (conversationId == null) return;
     api.supportTicketPrefill(conversationId).then((r) => { if (r.ok) { setCustomer(r.customer ?? ''); setImages(r.images ?? []); } }).catch(() => {});
@@ -365,7 +371,7 @@ export function CreateSupportTicketModal({ conversationId, meta, onClose, onCrea
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose}>
       <div className="flex max-h-full w-full max-w-xl flex-col rounded-xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}
-        onPaste={(e) => { const add = Array.from(e.clipboardData?.files ?? []).filter((f) => /^image\//.test(f.type) || f.type === 'application/pdf'); if (add.length) setFiles([...files, ...add].slice(0, Math.max(0, 4 - picked.length))); }}>
+        onPaste={(e) => { const add = Array.from(e.clipboardData?.files ?? []).filter((f) => /^image\//.test(f.type) || f.type === 'application/pdf'); if (add.length) updateFiles([...files, ...add].slice(0, Math.max(0, 4 - picked.length))); }}>
         <div className="flex items-center border-b border-slate-200 px-5 py-3">
           <div className="text-base font-bold text-slate-900">Create ticket {conversationId != null && <span className="font-normal text-slate-400">· chat #{conversationId}</span>}</div>
           <button type="button" onClick={onClose} aria-label="Close" className="ml-auto rounded-md px-2 text-2xl leading-none text-slate-500 hover:bg-slate-100">×</button>
@@ -395,7 +401,7 @@ export function CreateSupportTicketModal({ conversationId, meta, onClose, onCrea
           </div>
           <label className="block">{label('Deskripsi untuk tim support', true)}<textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={5} maxLength={4000} className={inputCls} placeholder="Jelaskan masalahnya dan apa yang perlu dicek…" /></label>
           <div>
-            {label(`Lampiran (${total}/4)`)}
+            {label(`Lampiran (${total}/4) · maks. 25 MB per file`)}
             {images.length > 0 && (
               <div className="mb-2 flex flex-wrap gap-2">
                 {images.map((im) => { const key = `${im.messageId}:${im.index}`; const on = picked.includes(key); return (
@@ -407,7 +413,7 @@ export function CreateSupportTicketModal({ conversationId, meta, onClose, onCrea
                 ); })}
               </div>
             )}
-            <FilePicker files={files} setFiles={setFiles} max={Math.max(0, 4 - picked.length)} />
+            <FilePicker files={files} setFiles={updateFiles} max={Math.max(0, 4 - picked.length)} />
             {images.length > 0 && <div className="mt-1 text-[10px] text-slate-400">Klik gambar customer di atas untuk melampirkannya. File juga bisa di-paste.</div>}
           </div>
           {conversationId != null && (

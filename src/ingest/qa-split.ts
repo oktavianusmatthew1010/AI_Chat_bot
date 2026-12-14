@@ -46,7 +46,19 @@ export function splitQa(text: string): QaPair[] {
   };
   for (const raw of t.split('\n')) {
     const line = raw.trim();
-    if (/^#\s+\S/.test(line)) { flush(); category = line.replace(/^#\s+/, '').trim() || null; continue; }
+    // "# X" is a category title — OR a question of its own when text follows it
+    // before the next "##" (Tally "AI Chat System.xlsx", 2026-12-13: the refiner
+    // wrote 30 simple Q&As as "# Question" + answer next to "## Guide" sections;
+    // their answers were silently dropped as category lines, VIP-claim included).
+    // An empty pending pair (a pure category) is discarded by flush().
+    if (/^#\s+\S/.test(line)) {
+      flush();
+      const title = line.replace(/^#\s+/, '').trim();
+      category = title || null;
+      const { question, rest } = cutQuestion(title);
+      cur = { category: null, question, answer: rest };
+      continue;
+    }
     if (/^##\s+\S/.test(line)) {
       flush();
       const { question, rest } = cutQuestion(line.replace(/^#+\s+/, ''));

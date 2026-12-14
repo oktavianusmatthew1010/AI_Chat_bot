@@ -88,14 +88,16 @@ export function scrubSecrets(desc: string): string {
     .replace(new RegExp(SECRET_KW + String.raw`(\s+)(?=[^\s,;.]*\d)(?!\[hidden\])([^\s,;"“”']{4,64})`, 'gi'), (_m, kw, sp) => `${kw}${sp}[hidden]`);
 }
 
-export async function describeImage(conversationId: number, url: string): Promise<string> {
+const MT_DEMO_LOGIN_PROMPT = ' If the screenshot visibly shows a MetaTrader login dialog with the Server field set to MetaQuotes-Demo and a clearly readable numeric Login field, start with two plain text lines: "MetaTrader Login ID: <visible digits>" and "MetaTrader Server: MetaQuotes-Demo". Add "MetaTrader Login Status: Invalid account" on a third line only if the journal visibly reports Invalid account for that same login. Do not guess missing values. Then describe the rest of the screenshot.';
+
+export async function describeImage(conversationId: number, url: string, readMtLogin = false): Promise<string> {
   const provider = llm();
   if (typeof provider.describeImage !== 'function') {
     logger.info('vision: active LLM provider has no image support; skipping');
     return '';
   }
   try {
-    const r = await provider.describeImage({ url, prompt: PROMPT });
+    const r = await provider.describeImage({ url, prompt: readMtLogin ? PROMPT + MT_DEMO_LOGIN_PROMPT : PROMPT });
     await recordLlmCall({ conversationId, stage: 'vision', model: r.model, usage: r.usage });
     return scrubSecrets((r.text ?? '').trim()).slice(0, 2000);
   } catch (err) {

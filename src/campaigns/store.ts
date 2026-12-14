@@ -27,11 +27,11 @@ export async function listCampaigns(market: string): Promise<CampaignRow[] | nul
             (SELECT count(*)::int FROM campaign_vouchers v WHERE v.campaign_id = k.id AND v.claim_id IS NULL) vfree,
             (SELECT count(*)::int FROM campaign_vouchers v WHERE v.campaign_id = k.id) vtotal
        FROM campaigns k LEFT JOIN companies co ON co.id = k.company_id
-      WHERE k.market_id = $1 ORDER BY (k.status = 'active') DESC, k.id DESC`, [mid])).rows;
+      WHERE k.market_id = $1 AND k.type <> 'passport' ORDER BY (k.status = 'active') DESC, k.id DESC`, [mid])).rows; // Paspor Stempel lives in the Gamification tab
   return rows.map((r) => ({ ...toCampaign(r), company: r.company, claims: r.claims, pending: r.pending, players: r.players, vouchersFree: r.vfree, vouchersTotal: r.vtotal }));
 }
 
-const TYPES: CampaignType[] = ['claim', 'spin', 'checkin', 'quiz'];
+const TYPES: CampaignType[] = ['claim', 'spin', 'checkin', 'quiz', 'passport'];
 const str = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const dateOrNull = (v: unknown): string | null => { if (!v) return null; const d = new Date(String(v)); return Number.isNaN(d.getTime()) ? null : d.toISOString(); };
 

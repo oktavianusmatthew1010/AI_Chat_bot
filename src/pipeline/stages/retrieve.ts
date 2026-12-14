@@ -41,7 +41,7 @@ const RERANK_SYSTEM =
 // Never returns empty when given hits (falls back to vector order) so a stingy
 // judge can't force a needless handoff; downstream confidence/grounded gates
 // still catch a genuinely-irrelevant context.
-async function rerankHits(
+export async function rerankHits(
   conversationId: number,
   query: string,
   hits: SopHit[],

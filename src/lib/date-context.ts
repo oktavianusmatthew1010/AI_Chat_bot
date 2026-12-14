@@ -42,6 +42,16 @@ export function dateContext(opts: { tz: string; tzLabel: string; tradingHours: b
     const st = usSummerTime(p.y), nx = usSummerTime(p.y + 1);
     lines.push(`TRADING PERIOD: today is ${isSummer(p.y, p.m, p.day) ? 'Summer Time' : 'Winter Time'}. Summer Time ${p.y}: ${fmt(p.y, 3, st.start.getUTCDate())} – ${fmt(p.y, 11, st.end.getUTCDate())}; next Summer Time starts ${fmt(p.y + 1, 3, nx.start.getUTCDate())}. Next days: ${days.join('; ')}.`);
     lines.push('When the customer asks about a specific day or date, name that exact date, decide whether it falls in Summer Time or Winter Time from the list above, and give ONLY the schedule for that period (never both). If the customer does not name a market, give the opening time on that day for EVERY market the CONTEXT lists (e.g. Forex AND Gold/Silver). Mention briefly that the schedule can change following operational rules.');
+    // RRFX chat 4104 / retest 2026-12-13 (a Sunday): "hari ini ada market yang buka?" got
+    // "Hari ini, pasar Forex buka pukul 05:00 WIB" — the Monday open time sold as today's.
+    // Computed, not left to the model: on the retest the generic rule below alone
+    // was ignored 2/2 times ("Hari ini, pasar Forex … buka" on a Sunday).
+    if (p.wd === 0 || p.wd === 6) {
+      const toMon = p.wd === 0 ? 1 : 2;
+      const mon = parts(new Date(now.getTime() + toMon * 86_400_000), opts.tz);
+      lines.push(`WEEKEND: today is ${DAYS_ID[p.wd]}. Every Monday – Friday schedule in CONTEXT is CLOSED today${p.wd === 6 ? ' (only Friday sessions that run past midnight end in the early hours of Saturday)' : ''}. If the customer asks whether a market is open today or now, answer that it is CLOSED today and give the next opening: ${fmt(mon.y, mon.m, mon.day, mon.wd)} at the ${isSummer(mon.y, mon.m, mon.day) ? 'Summer Time' : 'Winter Time'} Monday opening time from CONTEXT. Never write that a market opens or is open "hari ini" / "today".`);
+    }
+    lines.push('A day the CONTEXT schedule does not cover (e.g. Saturday or Sunday when the schedule runs Monday – Friday) is a CLOSED day: if the customer asks about such a day, say plainly that the market is closed that day and give the NEXT opening day, date and time from CONTEXT. Never present the next opening time as "today".');
   }
   return lines.join('\n');
 }

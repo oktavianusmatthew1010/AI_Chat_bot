@@ -12,8 +12,28 @@ const { reconcileMarketsToDb } = await import('../../src/config/markets.js');
 const { db } = await import('../../src/db/pool.js');
 const { simulateReply, clearSandbox } = await import('../../src/pipeline/simulate.js');
 
-beforeAll(async () => { await runMigrations(); await reconcileMarketsToDb(); });
-afterAll(async () => { await (await db()).close(); });
+const { subscribe } = await import('../../src/admin/agent-events.js');
+const { companyTeamHasAcceptingAgent } = await import('../../src/admin/team.js');
+let acceptingAgentId: number;
+let unsubscribe: (() => void) | undefined;
+beforeAll(async () => {
+  await runMigrations();
+  await reconcileMarketsToDb();
+  const conn = await db();
+  const { rows: [group] } = await conn.query<{ id: number; market_id: number }>(
+    `INSERT INTO team_groups (market_id, name) SELECT id, 'Handoff QA' FROM markets WHERE code='PH' RETURNING id, market_id`,
+  );
+  await conn.query(
+    `INSERT INTO brands (market_id, code, name, assigned_team_group_id)
+     VALUES ($1, 'handoff-qa-bayph', 'BayPH', $2)`, [group!.market_id, group!.id],
+  );
+  const { rows: [agent] } = await conn.query<{ id: number }>(
+    `INSERT INTO team_agents (market_id, name, status) VALUES ($1, 'Handoff QA agent', 'accepting') RETURNING id`, [group!.market_id],
+  );
+  acceptingAgentId = agent!.id;
+  await conn.query('INSERT INTO team_agent_groups (agent_id, group_id) VALUES ($1, $2)', [acceptingAgentId, group!.id]);
+});
+afterAll(async () => { unsubscribe?.(); await (await db()).close(); });
 
 const say = (sid: string, text: string) => simulateReply('PH', text, 'auto', 'BayPH', null, sid);
 const convOf = async (sid: string) => (await (await db()).query<{ id: number; ai_paused: boolean }>(
@@ -22,7 +42,33 @@ const lastHandoff = async (id: number) => (await (await db()).query<{ reason: st
   `SELECT reason, risk_category, summary, payload FROM handoff_audit WHERE conversation_id = $1 ORDER BY id DESC LIMIT 1`, [id])).rows[0];
 const stages = async (id: number) => (await (await db()).query<{ stage: string }>(`SELECT stage FROM llm_calls WHERE conversation_id = $1 ORDER BY id`, [id])).rows.map((r) => r.stage);
 
+test('an accepting agent must be online for the button and for handoff', async () => {
+  const sid = 'fh-presence';
+  expect(await companyTeamHasAcceptingAgent('PH', 'BayPH')).toBe(false);
+  const offlineReply = await say(sid, 'live agent');
+  const conv = await convOf(sid);
+  expect(offlineReply.reply).toMatch(/isn.t available|tidak tersedia/i);
+  expect(offlineReply.humanShortcut).toBeNull();
+  expect(conv.ai_paused).toBe(false);
+  expect(await lastHandoff(conv.id)).toBeUndefined();
+  const aiReply = await say(sid, 'hello');
+  expect(aiReply.reply).toBeTruthy();
+  expect(aiReply.paused).toBe(false);
+
+  unsubscribe = subscribe(acceptingAgentId, () => {});
+  expect(await companyTeamHasAcceptingAgent('PH', 'BayPH')).toBe(true);
+  const fileReply = await simulateReply('PH', '', 'auto', 'BayPH', null, 'fh-file-online', false, {
+    filename: 'demo.pdf', mime: 'application/pdf', dataUri: 'data:application/pdf;base64,JVBERi0=',
+  });
+  expect(fileReply.humanShortcut).toMatch(/Continue to human/i);
+  const onlineReply = await say(sid, 'live agent');
+  expect(onlineReply.action).toBe('handoff');
+  expect((await convOf(sid)).ai_paused).toBe(true);
+  expect(await lastHandoff(conv.id)).toMatchObject({ reason: 'customer-requested-human' });
+}, 30_000);
+
 test('bare "live agent": handed off within the turn, before any classify call; summary written after', async () => {
+  unsubscribe ??= subscribe(acceptingAgentId, () => {});
   const sid = 'fh-1';
   await clearSandbox('PH', 'BayPH', sid);
   await say(sid, 'hello');
@@ -55,6 +101,7 @@ test('a short request with a risk word still goes through the RISK GATE', async 
 }, 30_000);
 
 test('a long message asking for an agent goes the full way (still handed off)', async () => {
+  unsubscribe ??= subscribe(acceptingAgentId, () => {});
   const sid = 'fh-3';
   await clearSandbox('PH', 'BayPH', sid);
   await say(sid, 'hello');
@@ -70,6 +117,7 @@ test('a long message asking for an agent goes the full way (still handed off)', 
 // clears (not after intent / emotion / context too), with no burst wait, and
 // the ack goes out alongside the transfer — still before the queue message.
 test('longer human request: handed off on the risk verdict; ack before the queue position', async () => {
+  unsubscribe ??= subscribe(acceptingAgentId, () => {});
   const sid = 'fh-4';
   await clearSandbox('PH', 'BayPH', sid);
   await say(sid, 'hello');

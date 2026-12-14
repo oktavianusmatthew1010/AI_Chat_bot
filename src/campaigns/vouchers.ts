@@ -116,5 +116,9 @@ export async function redeemVoucher(market: string, code: string, by: string, no
       WHERE id = $1 AND used_at IS NULL AND ($4::boolean OR expires_at IS NULL OR expires_at > NOW())`,
     [v.id, by, note?.trim().slice(0, 300) || null, force]);
   if (!r.rowCount) return { ok: false, reason: 'Kode baru saja dipakai / kedaluwarsa — cek ulang.', voucher: (await lookupVoucher(market, c))[0] };
+  // Paspor Stempel funnel: voucher_redeemed (passport.ts).
+  const pp = (await (await db()).query<{ campaign_id: number; version: number; customer_key: string }>(
+    'SELECT p.campaign_id, p.version, p.customer_key FROM campaign_passports p JOIN campaign_vouchers v ON v.claim_id = p.claim_id WHERE v.id = $1', [v.id])).rows[0];
+  if (pp) { const { logEvent } = await import('./passport.js'); await logEvent(pp.campaign_id, pp.version, pp.customer_key, 'voucher_redeemed', { by }); }
   return { ok: true, voucher: (await lookupVoucher(market, c)).find((x) => x.id === v.id)! };
 }

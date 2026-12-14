@@ -18,7 +18,7 @@ import { showToast } from '../lib/toast';
 // Each preset becomes "<market name>, <suffix>" — the suffix identifies the
 // preset again when the market is edited. '' = online casino (prompts as written).
 const BUSINESS_TYPES = [
-  { id: 'casino', icon: '🎰', label: 'Online casino / betting', suffix: '' },
+  { id: 'casino', icon: '🎰', label: 'iGaming', suffix: '' },
   { id: 'broker', icon: '📈', label: 'Forex & futures broker', suffix: 'a futures and forex brokerage' },
   { id: 'securities', icon: '💹', label: 'Stock / crypto exchange & investment', suffix: 'an investment, stock and crypto trading platform' },
   { id: 'bank', icon: '🏦', label: 'Bank / fintech / e-wallet', suffix: 'a bank, fintech and digital payments company' },
@@ -192,7 +192,7 @@ function MarketModal({ draft, setDraft, packs, busy, onClose, onSave, liveName }
               </label>
             ) : (
               <p className="rounded-xl border border-dashed border-slate-200 px-3.5 py-3 text-xs text-slate-500">
-                {draft.type === 'casino' ? 'Online casino uses the built-in knowledge and menu.' : 'No starter knowledge for this type.'} Upload FAQ in Knowledge Base.
+                {draft.type === 'casino' ? 'iGaming uses the built-in knowledge and menu.' : 'No starter knowledge for this type.'} Upload FAQ in Knowledge Base.
               </p>
             )}
           </Section>
@@ -349,7 +349,7 @@ export function Markets({ isOwner, active, onSwitch, onChanged }: { isOwner: boo
 
                 <div className="mt-3.5 space-y-1.5 text-[13px] text-slate-600">
                   <div className="flex items-center gap-2"><span className="w-5 text-center">{lang?.flag ?? '🌐'}</span><span className="truncate">{lang?.label ?? m.defaultLang}</span></div>
-                  <div className="flex items-center gap-2" title={m.businessDescription || 'Online casino / betting'}><span className="w-5 text-center">{businessIcon(m.businessDescription ?? '')}</span><span className="truncate">{businessLabel(m.businessDescription ?? '')}</span></div>
+                  <div className="flex items-center gap-2" title={m.businessDescription || 'iGaming'}><span className="w-5 text-center">{businessIcon(m.businessDescription ?? '')}</span><span className="truncate">{businessLabel(m.businessDescription ?? '')}</span></div>
                 </div>
 
                 <div className="mt-3.5 grid grid-cols-2 gap-2">

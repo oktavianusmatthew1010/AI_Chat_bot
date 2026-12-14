@@ -1,6 +1,7 @@
 // Admin API (under /admin/api/*). DB-backed login + RBAC, config CRUD,
 // reports, health, users. No secret values are ever returned.
 import { registerCampaignRoutes } from './campaigns-api.js';
+import { registerGamificationRoutes } from './gamification-api.js';
 import { registerSupportTicketRoutes } from './support-tickets-api.js';
 import { registerBusinessHoursRoutes } from './business-hours-api.js';
 import { parseByteRange } from '../lib/video.js';
@@ -1569,6 +1570,25 @@ export function registerAdminApi(app: FastifyInstance): void {
       return hasKbDuplicates(r) ? r : null;
     } catch (err) { logger.warn({ err: String(err), market, source }, 'knowledge duplicate check failed — upload continues'); return null; }
   };
+  // Approved question/answer pairs of an uploaded FAQ sheet → the FAQ fast path
+  // (src/retrieval/faq.ts). CSV: the file; XLSX: every sheet with a question and
+  // an answer column (owner 2026-12-13: Tally's "Questions/Answers" sheet had 0
+  // fast-path entries because only CSV fed it, so its approved answers went
+  // through the intent gates and "cara klaim BONUS VIP dimana?" was never answered).
+  const storeFaqPairs = async (market: string, src: string, csvSheets: string[]): Promise<number> => {
+    const { extractFaqPairs, replaceFaqEntries } = await import('../retrieval/faq.js');
+    const seen = new Set<string>();
+    const pairs = csvSheets.flatMap((csv) => extractFaqPairs(csv)).filter((p) => {
+      const k = p.question.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true;
+    });
+    if (pairs.length < 3) return 0;
+    const mk = (await (await db()).query<{ id: number; code: string; name: string; default_lang: string }>('SELECT id, code, name, default_lang FROM markets WHERE code = $1', [market.toUpperCase()])).rows[0];
+    if (!mk) return 0;
+    const { localLangFor } = await import('../pipeline/stages/market-lang.js');
+    const local = localLangFor(mk.code, mk.name, mk.default_lang).code;
+    // A Tagalog/English market's answers have no single language → no fast path.
+    return replaceFaqEntries(mk.id, src, pairs, local === 'tl' ? null : local);
+  };
   app.post<{ Params: { market: string } }>('/admin/api/markets/:market/knowledge/upload', async (req, reply) => {
     const s = requireRole(req, reply, canEditConfig);
     if (!s) return;
@@ -1611,7 +1631,19 @@ export function registerAdminApi(app: FastifyInstance): void {
         try {
           const r = await ingestCards(req.params.market, cat, src, cards);
           await tagVariant();
-          return { ok: true, source: src, ...r, variant };
+          // A variant stays out of the FAQ fast path: that path answers one fixed text per question.
+          let faqPairs = 0;
+          if (ext === 'xlsx' && !variant) {
+            try {
+              const XLSX = await import('xlsx');
+              const wb = XLSX.read(buf, { type: 'buffer' });
+              const sheets = wb.SheetNames.map((n) => wb.Sheets[n]).filter(Boolean).map((ws) => XLSX.utils.sheet_to_csv(ws!, { blankrows: false }));
+              faqPairs = await storeFaqPairs(req.params.market, src, sheets);
+            } catch (err) {
+              req.log.warn({ err: String(err) }, 'xlsx faq pair extraction failed; knowledge upload kept');
+            }
+          }
+          return { ok: true, source: src, ...r, faqPairs, variant };
         } catch (err) {
           req.log.error({ err: String(err instanceof Error ? err.stack ?? err.message : err) }, 'knowledge card ingest failed');
           return reply.code(400).send({ ok: false, reason: `card ingest failed: ${String(err instanceof Error ? err.message : err)}` });
@@ -1642,15 +1674,7 @@ export function registerAdminApi(app: FastifyInstance): void {
       // A variant stays out of the FAQ fast path: that path answers one fixed text per question.
       if (ext === 'csv' && !variant) {
         try {
-          const { extractFaqPairs, replaceFaqEntries } = await import('../retrieval/faq.js');
-          const pairs = extractFaqPairs(buf.toString('utf8'));
-          if (pairs.length >= 3) {
-            const mk = (await (await db()).query<{ id: number; code: string; name: string; default_lang: string }>('SELECT id, code, name, default_lang FROM markets WHERE code = $1', [req.params.market.toUpperCase()])).rows[0];
-            const { localLangFor } = await import('../pipeline/stages/market-lang.js');
-            const local = mk ? localLangFor(mk.code, mk.name, mk.default_lang).code : 'tl';
-            // A Tagalog/English market's answers have no single language → no fast path.
-            if (mk) faqPairs = await replaceFaqEntries(mk.id, src, pairs, local === 'tl' ? null : local);
-          }
+          faqPairs = await storeFaqPairs(req.params.market, src, [buf.toString('utf8')]);
         } catch (err) {
           req.log.warn({ err: String(err) }, 'faq pair extraction failed; knowledge upload kept');
         }
@@ -2788,6 +2812,8 @@ export function registerAdminApi(app: FastifyInstance): void {
   });
   // Campaign menu (owner 2026-12-03) — src/admin/campaigns-api.ts.
   registerCampaignRoutes(app, requireAuth, requireRole);
+  // Campaign → Gamification (owner 2026-12-13) — src/admin/gamification-api.ts.
+  registerGamificationRoutes(app, requireAuth, requireRole);
   registerSupportTicketRoutes(app, requireAuth);
   registerBusinessHoursRoutes(app, requireAuth, requireRole);
 

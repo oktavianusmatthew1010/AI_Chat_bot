@@ -22,26 +22,38 @@ async function chatAllowed(s: Session, market: string, convId: number): Promise<
   return (await agentOwnsConversation(s.userId, market, convId)) || (await sup.isSupervising(convId, s.userId));
 }
 
+const CREATE_MAX_FILE_BYTES = 25 * 1024 * 1024;
+
 type Upload = { bytes: Buffer; mime: string; name: string };
 /** Multipart: one JSON part named `field` + file parts. Images are fitted (≤ ~1 MB), PDFs checked. */
 async function readMultipart(req: FastifyRequest, field: string): Promise<{ ok: true; input: any; files: Upload[] } | { ok: false; reason: string }> {
   let input: any = null;
   const uploads: Upload[] = [];
-  if ((req as any).isMultipart?.()) {
-    try {
-      for await (const part of (req as any).parts()) {
-        if (part.type === 'file') uploads.push({ bytes: await part.toBuffer(), mime: String(part.mimetype || ''), name: String(part.filename || 'file') });
-        else if (part.fieldname === field) input = JSON.parse(String(part.value ?? 'null'));
-      }
-    } catch (err) { return { ok: false, reason: /too large|limit/i.test(String(err)) ? 'File terlalu besar (maks. 10 MB).' : 'Upload gagal dibaca.' }; }
-  } else input = req.body;
   const { MAX_FILES } = await store();
-  if (uploads.length > MAX_FILES) return { ok: false, reason: `Maksimal ${MAX_FILES} file.` };
+  const creating = field === 'ticket';
+  if (req.isMultipart?.()) {
+    try {
+      const limits = creating ? { files: MAX_FILES, fileSize: CREATE_MAX_FILE_BYTES + 1 } : { files: MAX_FILES };
+      for await (const part of req.parts({ limits })) {
+        if (part.type === 'file') {
+          const bytes = await part.toBuffer();
+          if (creating && bytes.length > CREATE_MAX_FILE_BYTES) return { ok: false, reason: `${part.filename}: file melebihi 25 MB.` };
+          uploads.push({ bytes, mime: part.mimetype, name: part.filename || 'file' });
+        } else if (part.fieldname === field) input = JSON.parse(String(part.value ?? 'null'));
+      }
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      if (code === 'FST_FILES_LIMIT') return { ok: false, reason: `Maksimal ${MAX_FILES} file.` };
+      if (code === 'FST_REQ_FILE_TOO_LARGE') return { ok: false, reason: creating ? 'File terlalu besar (maks. 25 MB per file).' : 'File terlalu besar.' };
+      return { ok: false, reason: 'Upload gagal dibaca.' };
+    }
+  } else input = req.body;
   const { toTicketImage } = await import('../lib/ticket-image.js');
   const files: Upload[] = [];
   for (const f of uploads) {
     if (f.mime === 'application/pdf') {
-      if (f.bytes.subarray(0, 5).toString('latin1') !== '%PDF-' || f.bytes.length >= 5 * 1024 * 1024) return { ok: false, reason: `${f.name}: PDF harus file PDF asli, di bawah 5 MB.` };
+      if (f.bytes.subarray(0, 5).toString('latin1') !== '%PDF-') return { ok: false, reason: `${f.name}: PDF harus file PDF asli.` };
+      if (!creating && f.bytes.length >= 5 * 1024 * 1024) return { ok: false, reason: `${f.name}: PDF harus di bawah 5 MB.` };
       files.push(f); continue;
     }
     if (!/^image\//.test(f.mime)) return { ok: false, reason: `${f.name}: hanya gambar dan PDF.` };
