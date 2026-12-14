@@ -635,11 +635,13 @@ export function chatbotPluginJs(): string {
     log.appendChild(wrap);
     log.scrollTop = log.scrollHeight;
   }
+  var idleCloseText = null;
   async function markIdle(action) {
     var id = sessionId;
     var response = await fetch(origin + '/chatbot/idle', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ market: market, company: company || undefined, sessionId: id, action: action }) });
     var result = await response.json();
+    if (result && result.closeText) idleCloseText = result.closeText;
     return id === sessionId && result.ok && result.recorded;
   }
   setInterval(async function () {
@@ -666,7 +668,8 @@ export function chatbotPluginJs(): string {
       } else {
         await refreshMenu();
         if (lastBotAt !== nudgeTurn) return;
-        renderChips(liveSupport ? IDLE_FOLLOWUP_CHIPS : IDLE_FOLLOWUP_CHIPS.slice(0, 1), function (item) {
+        var idleLive = liveSupport && !(buttonCfg && buttonCfg.liveAgentMode === 'on_request');
+        renderChips(idleLive ? IDLE_FOLLOWUP_CHIPS : IDLE_FOLLOWUP_CHIPS.slice(0, 1), function (item) {
           if (item.action === 'close') {
             clearQuickReplies();
             finishChat();
@@ -685,7 +688,9 @@ export function chatbotPluginJs(): string {
         if (lastBotAt === closeTurn) idleClosed = false;
         return;
       }
-      addSystemNote(uiNote('idleClosed', 'This chat was closed because there was no reply for a while.'));
+      // The configured auto-close message as a bot message (owner 2026-12-14).
+      if (idleCloseText) add('bot', idleCloseText);
+      else addSystemNote(uiNote('idleClosed', 'This chat was closed because there was no reply for a while.'));
       onServerEnded();
     }
   }, 5000);
@@ -716,14 +721,19 @@ export function chatbotPluginJs(): string {
   // Suggested Services; src/lib/quick-menu-store.ts — the brand's copy, else
   // its market's menu, else the built-in tree for the home market only).
   // Loaded once when the widget starts; an empty menu shows no grid.
-  var QUICK_REPLIES = [], menuLoaded = false, liveSupport = false;
-  function refreshMenu() {
-    return fetch(origin + '/chatbot/menu?market=' + encodeURIComponent(market) + (company ? '&company=' + encodeURIComponent(company) : ''))
+  // buttonCfg / turnSuggestions: Settings → Tombol di chat (owner 2026-12-14).
+  // 'q' = the customer's message, so the server can pick the questions of
+  // that topic (suggestion_mode 'related').
+  var QUICK_REPLIES = [], menuLoaded = false, liveSupport = false, buttonCfg = null, turnSuggestions = null;
+  function refreshMenu(q) {
+    return fetch(origin + '/chatbot/menu?market=' + encodeURIComponent(market) + (company ? '&company=' + encodeURIComponent(company) : '') + (q ? '&q=' + encodeURIComponent(String(q).slice(0, 500)) : ''))
     .then(function (res) { return res.json(); })
     .then(function (json) {
       if (!json || !json.ok) return;
       if (Array.isArray(json.menu)) QUICK_REPLIES = json.menu;
       liveSupport = json.liveSupport === true;
+      if (json.buttons) buttonCfg = json.buttons;
+      turnSuggestions = json.suggestions || null;
       var buttons = log.querySelectorAll('[data-live-agent-button]');
       for (var i = 0; i < buttons.length; i++) buttons[i].hidden = !liveSupport;
     })
@@ -995,6 +1005,16 @@ export function chatbotPluginJs(): string {
       }
     }, backFn, topLevel, noClear);
   }
+  // After an AI answer: the whole menu, only the related questions, or none.
+  function addAnswerSuggestions() {
+    var mode = buttonCfg && buttonCfg.suggestionMode;
+    if (mode === 'none') return;
+    if (mode === 'related' && turnSuggestions && turnSuggestions.items && turnSuggestions.items.length) {
+      renderChips(turnSuggestions.items, function (item) { sendText(item.text, true); }, undefined, false, true);
+      return;
+    }
+    addQuickReplies(true);
+  }
   function addQuickReplies(noClear) {
     var show = function () { if (QUICK_REPLIES.length) showRow(QUICK_REPLIES, undefined, true, noClear); };
     // Normally loaded long before the first reply; drawn at once then, so the
@@ -1146,7 +1166,7 @@ export function chatbotPluginJs(): string {
       var bubbles = log.querySelectorAll('.ai-cs-msg .ai-cs-text');
       var lastBubble = bubbles.length ? bubbles[bubbles.length - 1] : null;
       if (lastBubble && lastBubble.textContent === h.card.title) { var rowEl = lastBubble.closest('.ai-cs-row'); if (rowEl) rowEl.remove(); }
-      addShortcutCard(h.card.title, h.card.buttons, h.card.buttons.length > 1 ? h.card.buttons[1] : null);
+      addShortcutCard(h.card.title, h.card.buttons, h.card.human || (h.card.buttons.length > 1 ? h.card.buttons[1] : null));
     }
     if (msgs[msgs.length - 1].role === 'customer') markUserTurn(); else markBotTurn();
     return true;
@@ -1496,7 +1516,7 @@ ${GAMES_JS}
     if (!sharedTyping) sharedTyping = addTyping();
     var thinking = { remove: function () { if (pendingTexts.length <= 1 && sharedTyping) { sharedTyping.remove(); sharedTyping = null; } } };
     try {
-      var refreshedMenu = refreshMenu();
+      var refreshedMenu = refreshMenu(text);
       var res;
       if (img) {
         var fd = new FormData();
@@ -1557,8 +1577,10 @@ ${GAMES_JS}
         // over the chip row because they're a blocking question the AI is
         // actually waiting on an answer to.
         clearQuickReplies();
-        if (r.humanShortcut) {
-          addShortcutCard(r.humanShortcutTitle, r.humanShortcutClose ? [r.humanShortcutClose, r.humanShortcut] : [r.humanShortcut], r.humanShortcut);
+        // Either button alone is a card too (Settings → Tombol di chat can
+        // switch End Chat off, or show Live Agent only when asked for).
+        if (r.humanShortcut || r.humanShortcutClose) {
+          addShortcutCard(r.humanShortcutTitle, [r.humanShortcutClose, r.humanShortcut].filter(Boolean), r.humanShortcut);
         }
         // A pending yes/no (e.g. "is this receipt detail correct?") takes over
         // the chip row for this turn instead of the normal topic menu — tapping
@@ -1570,7 +1592,7 @@ ${GAMES_JS}
           renderSurveyCard(r.surveyCard, submitSurvey, true);
         } else {
           await refreshedMenu;
-          addQuickReplies(true);
+          addAnswerSuggestions();
         }
       }
       markBotTurn();
@@ -1942,7 +1964,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   });
 
   // The widget's Suggested Services menu for its brand (public, no member data).
-  app.get<{ Querystring: { market?: string; company?: string } }>('/chatbot/menu', async (req, reply) => {
+  app.get<{ Querystring: { market?: string; company?: string; q?: string } }>('/chatbot/menu', async (req, reply) => {
     const { menuForCompany } = await import('./lib/quick-menu-store.js');
     const { companyMarket } = await import('./feedback/survey.js');
     const { getConfig } = await import('./config/store.js');
@@ -1951,9 +1973,10 @@ export async function buildServer(): Promise<FastifyInstance> {
     const market = (req.query.market || instanceMarket()).slice(0, 10).toUpperCase();
     const own = (await companyMarket(market, company))?.code ?? market;
     const { companyTeamHasAcceptingAgent } = await import('./admin/team.js');
-    const [menu, live, hours, acceptingAgent] = await Promise.all([
+    const { getChatButtonSettings, relatedSuggestions } = await import('./lib/chat-buttons.js');
+    const [menu, live, hours, acceptingAgent, buttons] = await Promise.all([
       menuForCompany(company, market), getConfig<boolean>(own, 'live_support_enabled'), businessHoursForMarket(own, company),
-      company ? companyTeamHasAcceptingAgent(own, company) : false,
+      company ? companyTeamHasAcceptingAgent(own, company) : false, getChatButtonSettings(own),
     ]);
     const liveSupport = acceptingAgent && live !== false && (!hours?.aiOutsideHours || isOpenAt(hours));
     const hideLiveAgent = (nodes: typeof menu): typeof menu => nodes.flatMap((node) => {
@@ -1965,7 +1988,14 @@ export async function buildServer(): Promise<FastifyInstance> {
         .test(`${node.label} ${node.text ?? ''}`) ? [] : [node];
     });
     reply.header('cache-control', 'no-store');
-    return { ok: true, menu: liveSupport ? menu : hideLiveAgent(menu), liveSupport };
+    // Live Agent "only when asked" also keeps live-agent questions out of the menu.
+    const shown = liveSupport && buttons.liveAgentMode !== 'on_request' ? menu : hideLiveAgent(menu);
+    // suggestion_mode 'related': the questions of the topic the customer just
+    // asked about (q = their last message), else a random few.
+    const q = (req.query.q ?? '').slice(0, 500);
+    const suggestions = buttons.suggestionMode === 'related' && q.trim()
+      ? relatedSuggestions(shown, q, buttons.suggestionCount) : null;
+    return { ok: true, menu: shown, liveSupport, buttons, suggestions };
   });
 
   // Lets the widget's instant open-chat greeting reflect the configured
@@ -2227,13 +2257,15 @@ export async function buildServer(): Promise<FastifyInstance> {
                 (SELECT max(created_at) FROM messages WHERE conversation_id = c.id) AS newest
            FROM conversations c WHERE c.id = $1`, [conv.id],
       )).rows[0];
-      let card: { title: string; buttons: string[] } | null = null;
+      let card: { title: string; buttons: string[]; human: string | null } | null = null;
       if (cardRow?.shortcut_card && cardRow.shortcut_card_at && (!cardRow.newest || cardRow.shortcut_card_at >= cardRow.newest)) {
         const { HUMAN_SHORTCUT_CARD, FILE_RECEIVED_CARD, customerLiveSupportAvailable } = await import('./pipeline/index.js');
         const set = cardRow.shortcut_card === 'file' ? FILE_RECEIVED_CARD : HUMAN_SHORTCUT_CARD;
         const c = set[cardRow.reply_lang ?? 'en'] ?? set.en!;
         const showHuman = cardRow.shortcut_card !== 'close_only' && await customerLiveSupportAvailable(conv.id);
-        card = { title: c.title, buttons: showHuman ? [c.close, c.human] : [c.close] };
+        const showClose = cardRow.shortcut_card !== 'human_only';
+        const buttons = [...(showClose ? [c.close] : []), ...(showHuman ? [c.human] : [])];
+        card = buttons.length ? { title: c.title, buttons, human: showHuman ? c.human : null } : null;
       }
       return {
         ok: true,
@@ -2334,14 +2366,27 @@ export async function buildServer(): Promise<FastifyInstance> {
         [key, await getIdleFollowupMinutes(conversation.code), text]);
       return { ok: true, recorded: result.rows.length > 0 };
     }
-    const result = await conn.query(
+    const result = await conn.query<{ id: number }>(
       `UPDATE conversations c SET state = 'closed', close_reason = 'idle_closed'
        WHERE c.livechat_chat_id = $1 AND c.state = 'open' AND NOT c.ai_paused AND c.assigned_agent_id IS NULL
          AND EXISTS (SELECT 1 FROM messages n WHERE n.conversation_id = c.id AND n.sent_via = 'widget-idle'
            AND n.created_at <= NOW() - make_interval(mins => $2)
-           AND NOT EXISTS (SELECT 1 FROM messages newer WHERE newer.conversation_id = c.id AND newer.id > n.id AND newer.role IN ('customer','bot','agent')))`,
+           AND NOT EXISTS (SELECT 1 FROM messages newer WHERE newer.conversation_id = c.id AND newer.id > n.id AND newer.role IN ('customer','bot','agent')))
+       RETURNING c.id`,
       [key, await getIdleCloseAfterMinutes(conversation.code)]);
-    return { ok: true, recorded: result.rowCount > 0 };
+    const closedId = result.rows[0]?.id;
+    if (!closedId) return { ok: true, recorded: false };
+    // The auto-close message (Settings → idle_close_message, owner 2026-12-14),
+    // kept in the transcript so agents see what the customer was told.
+    const { companyMarket, surveyLangOf } = await import('./feedback/survey.js');
+    const { getIdleCloseMessage } = await import('./lib/chat-buttons.js');
+    const cm = await companyMarket(market, company).catch(() => null);
+    const closeText = await getIdleCloseMessage(conversation.code, cm ? surveyLangOf(cm.lang) : 'id');
+    await conn.query(
+      `INSERT INTO messages (conversation_id, livechat_event_id, role, text, sent_via, auto_sent)
+       VALUES ($1, $2, 'bot', $3, 'widget-idle-close', TRUE) ON CONFLICT (livechat_event_id) DO NOTHING`,
+      [closedId, `widget-idle-close:${closedId}`, closeText]).catch((err) => logger.warn({ err: String(err), closedId }, 'idle close message not stored'));
+    return { ok: true, recorded: true, closeText };
   });
 
   // The mobile "×" on the per-company page: end the chat now (no grace window).
@@ -3323,8 +3368,9 @@ export async function startServer(): Promise<FastifyInstance> {
         }
       }
 
-      // Second stage: the follow-up itself went unanswered — auto-close.
-      await conn.query(
+      // Second stage: the follow-up itself went unanswered — auto-close, and
+      // tell the customer (idle_close_message, owner 2026-12-14).
+      const { rows: idleClosed } = await conn.query<{ id: number; livechat_chat_id: string; reply_lang: string | null; channel: string }>(
         `WITH last_turn AS (
            SELECT DISTINCT ON (conversation_id)
                   conversation_id, role, created_at
@@ -3343,9 +3389,25 @@ export async function startServer(): Promise<FastifyInstance> {
             AND c.idle_followup_sent_at <= NOW() - ($2::int * INTERVAL '1 minute')
             AND NOT EXISTS (SELECT 1 FROM messages hm WHERE hm.conversation_id = c.id AND hm.role = 'agent')
             AND NOT EXISTS (SELECT 1 FROM handoff_audit h WHERE h.conversation_id = c.id)
-            AND c.assigned_agent_id IS NULL AND c.taken_over_by IS NULL AND NOT c.ai_paused`,
+            AND c.assigned_agent_id IS NULL AND c.taken_over_by IS NULL AND NOT c.ai_paused
+         RETURNING c.id, c.livechat_chat_id, c.reply_lang, c.channel`,
         [market, closeAfterMinutes],
       );
+      for (const row of idleClosed) {
+        if (row.channel !== 'livechat' || /^(?:__sandbox__|telegram|line|wa):/.test(row.livechat_chat_id)) continue;
+        try {
+          const { idleCloseMessageOverride, IDLE_CLOSE_MESSAGE } = await import('./lib/chat-buttons.js');
+          // A message typed in Settings is sent as written; the default follows the chat's language.
+          const text = (await idleCloseMessageOverride(market)) ?? await renderInLang(row.id, IDLE_CLOSE_MESSAGE.en, row.reply_lang ?? 'en');
+          const { event_id } = await liveChatClient().sendEvent({ chat_id: row.livechat_chat_id, event: { type: 'message', text, visibility: 'all' } });
+          await conn.query(
+            `INSERT INTO messages (conversation_id, livechat_event_id, role, text, sent_via, auto_sent)
+             VALUES ($1, $2, 'bot', $3, 'livechat', TRUE) ON CONFLICT (livechat_event_id) DO NOTHING`,
+            [row.id, event_id, text]);
+        } catch (err) {
+          logger.warn({ err: String(err), conversationId: row.id }, 'idle close message failed for one conversation');
+        }
+      }
 
       // Human-handled chats (owner 2026-10-14): the agent's last message went
       // unanswered for human_idle_close_minutes (default 5) — end the chat

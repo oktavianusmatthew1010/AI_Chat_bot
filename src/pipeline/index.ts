@@ -68,6 +68,7 @@ import { extractReceiptDetails, receiptDateTooOld, type ReceiptDetails } from '.
 import { sameReceipt, multiReceiptQuestion, MULTI_RECEIPT_ONE_ONLY, MULTI_RECEIPT_ASK_USERNAME, multiReceiptSummary, type BatchOutcome, isCompletedStatus, pickSiteHistoryRow, siteHistoryCompletedReply, DEP_HISTORY_COMPLETED_NOT_CREDITED_RE, depHistoryCompletedHandoffReply, WD_COMPLETED_SAID_RE, siteDepositTimedOut, historyShowsTimeoutDeposit, receiptShowsFailedNoDeduction, receiptShowsFailedPayment, saysMoneyDeducted, depFailedNoDeductionReply, asksIfDepositComesIn, DEP_COMES_IN_RECEIPT_ASK, DEP_SITE_TIMEOUT, depositReceiptAmount, matchDeposit, approvedScript, DEP_APPROVED_FALLBACK, withCreditedAt, RECEIPT_GUIDE_REMINDER, RECEIPT_GUIDE_SENT_RE, creditedOtherReceipt, reportsMultipleDeposits, MULTI_DEPOSIT_HANDOFF, qrNotShowing, QR_NOT_SHOWING_REPLY, statesManyDeposits, MANY_DEPOSITS_PROBE, isPendingDeposit, DEP_PENDING_FALLBACK, DEP_NO_REQUEST_FALLBACK, latestOpenDeposit, isTimeoutDeposit, depBoTimeoutReply, ticketLines, depQrTicketReply, isCantDeposit, CANT_DEPOSIT_SCREENSHOT_ASK, isBareMethodAnswer, isMethodQuestion, soundsLikeCantDeposit, receiptWallet, bankAppScreen, BANK_RECEIPT_HANDOFF, receiptGuideIntro, notReceiptIntro, nonReceiptScreen, DEP_RECEIPT_INVALID_INTRO, type ReceiptWallet, DEP_RECEIPT_REASK, DEP_USERNAME_REASK, depUsernameFoundSendReceipt, DEP_QR_REASK, dpNotCreditedFields, depNoRequestTicketReply, depQrAddedReply, depQrReaskWithTicket, depQrSkippedReply, depQrNotAQrReply, showsQrCode, depQrWrongImageReply, memberWallet, WALLET_WHICH_ASK, isWalletWhichAsk, DEPOSIT_MATCH_DAYS } from './stages/deposit-check.js';
 import { chooseHandoffGroup } from './routing.js';
 import { getAlertConfig, getConfig, runWithConfigMarket } from '../config/store.js';
+import { asksForAgent, getChatButtonSettings } from '../lib/chat-buttons.js';
 import { notifySlowReply, sendAlert } from '../lib/alerts.js';
 import type { Member } from '../adapters/bo/types.js';
 import { matchEventHandoff, eventForIntent, eventHandoffs, EVENT_INTENT_PREFIX } from '../config/event-handoffs.js';
@@ -783,7 +784,9 @@ async function runPipelineTurn(input: PipelineInput): Promise<void | 'merged'> {
     // (username / receipt / screenshot) — ISSUE-17.
     if (turn.answered && !turn.noCard && !(await hasOpenCustomerAsk(conv.id, market))) {
       const due = await liveAgentButtonDue(conv.id, market);
-      await sendHumanShortcutCard(conv.id, chatId, true, due.show);
+      // End Chat button toggle (Settings → Tombol di chat, owner 2026-12-14).
+      const { endChatButton } = await getChatButtonSettings(market);
+      await sendHumanShortcutCard(conv.id, chatId, true, due.show, endChatButton);
       if (due.why !== 'always') await emitMetric('pipeline.live_agent_button', m.id, { shown: due.show, why: due.why });
     }
   } catch (err) {
@@ -13438,6 +13441,13 @@ export function liveAgentButtonDecision(turns: Array<{ intent: string | null; se
 }
 async function liveAgentButtonDue(convId: number, market: string): Promise<{ show: boolean; why: string }> {
   const mode = await getConfig<string>(market, 'live_agent_button_mode').catch(() => null);
+  if (mode === 'on_request') {
+    // Only on the turn the customer asked for a human (owner 2026-12-14).
+    const last = (await (await db()).query<{ text: string | null }>(
+      `SELECT text FROM messages WHERE conversation_id = $1 AND role = 'customer' ORDER BY id DESC LIMIT 1`, [convId])).rows[0]?.text ?? '';
+    const asked = asksForAgent(last) || WANTS_HUMAN_RE.test(last);
+    return { show: asked, why: asked ? 'asked' : 'not_asked' };
+  }
   if (mode !== 'smart') return { show: true, why: 'always' };
   const gap = await getSessionGapMinutes(market);
   const turns = (await (await db()).query<{ intent: string | null; sentiment: string | null; text: string | null }>(
@@ -13447,12 +13457,16 @@ async function liveAgentButtonDue(convId: number, market: string): Promise<{ sho
   return liveAgentButtonDecision(turns);
 }
 
-async function sendHumanShortcutCard(convId: number, chatId: string, repeat: boolean, showHuman = true): Promise<void> {
+async function sendHumanShortcutCard(convId: number, chatId: string, repeat: boolean, showHuman = true, showClose = true): Promise<void> {
   const conn = await db();
+  // Both buttons switched off for this turn → no card at all (a card with
+  // only "anything else?" and no buttons is just noise).
+  if (!showClose && !showHuman) return;
   if (repeat) {
     await conn.query(`UPDATE conversations SET human_shortcut_offered_at = COALESCE(human_shortcut_offered_at, NOW()) WHERE id=$1`, [convId]);
   }
   showHuman = showHuman && await customerLiveSupportAvailable(convId);
+  if (!showClose && !showHuman) return;
   const lang = await currentReplyLang(convId);
   const card = HUMAN_SHORTCUT_CARD[lang] ?? HUMAN_SHORTCUT_CARD.en!;
   const title = card.title;
@@ -13464,7 +13478,7 @@ async function sendHumanShortcutCard(convId: number, chatId: string, repeat: boo
         template_id: 'cards',
         // Owner-specified layout (2026-09-24): "No, close chat" | "Yes, Live Agent".
         elements: [{ title, buttons: [
-          { text: card.close, postback_id: `close_chat:${convId}` },
+          ...(showClose ? [{ text: card.close, postback_id: `close_chat:${convId}` }] : []),
           ...(showHuman ? [{ text: card.human, postback_id: `talk_to_human:${convId}` }] : []),
         ] }],
         visibility: 'all',
@@ -13485,7 +13499,7 @@ async function sendHumanShortcutCard(convId: number, chatId: string, repeat: boo
     }
     // Remembered for a web-widget refresh (/chatbot/history re-draws it) —
     // after the title row above, so the card counts as the newest thing shown.
-    await conn.query(`UPDATE conversations SET shortcut_card = $2, shortcut_card_at = clock_timestamp() WHERE id=$1`, [convId, showHuman ? 'human' : 'close_only']);
+    await conn.query(`UPDATE conversations SET shortcut_card = $2, shortcut_card_at = clock_timestamp() WHERE id=$1`, [convId, !showClose ? 'human_only' : showHuman ? 'human' : 'close_only']);
   } catch (err) {
     logger.warn({ err: String(err), convId }, 'human shortcut button failed to send');
   }

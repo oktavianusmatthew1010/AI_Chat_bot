@@ -233,7 +233,8 @@ export async function simulateReply(
   const humanShortcutClose = richCards.flatMap((c) => c.buttons ?? []).find((b) => b.postback_id.startsWith('close_chat:'))?.text ?? null;
   // The shortcut card renders as its own card bubble (title + buttons inside,
   // like LiveChat shows it), so its title stays OUT of the reply text.
-  const isShortcutCard = (c: (typeof richCards)[number]) => (c.buttons ?? []).some((b) => b.postback_id.startsWith('talk_to_human:'));
+  // A card with only "No, close chat" (Live Agent hidden) is the same card.
+  const isShortcutCard = (c: (typeof richCards)[number]) => (c.buttons ?? []).some((b) => b.postback_id.startsWith('talk_to_human:') || b.postback_id.startsWith('close_chat:'));
   const humanShortcutTitle = richCards.find(isShortcutCard)?.title ?? null;
   const reply = [...msgs.map((m) => m.text as string), ...richCards.filter((c) => !isShortcutCard(c)).map((c) => c.title).filter((t): t is string => !!t)].join('\n\n');
   const screenshots: SimulateScreenshot[] | null = imgs.length

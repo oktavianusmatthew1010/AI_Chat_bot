@@ -3708,3 +3708,24 @@ avoid reintroducing.
 - Not yet restarted in production — per standing note, pushing/tagging
   this does not deploy it; needs `su aics -c "pm2 restart
   ai-cs-platform"` and a post-restart version check before this is live.
+
+## v1.46.2 — Chat buttons settings (owner 2026-12-14)
+
+Settings → "Tombol di chat" (per market): suggestion buttons after each answer
+(`suggestion_mode` all / related / none, `suggestion_count`), End Chat toggle
+(`end_chat_button`), Live Agent button `live_agent_button_mode` always / smart /
+**on_request** (only on the turn the customer asks for an agent/CS/admin/
+operator/human — `src/lib/chat-buttons.ts` asksForAgent + WANTS_HUMAN_RE), and
+`idle_close_message` sent to the customer when an idle chat auto-closes (web
+widget + LiveChat sweep). "related" matches the customer's message to the
+Suggested Services menu by words (generic across businesses); no match → a
+random few. Also fixed: a close-only shortcut card was folded into the reply
+text in the web widget (no button).
+
+### Verification
+- tests/unit/chat-buttons.test.ts (22), tests/e2e/chat-buttons.test.ts (6) pass;
+  full tests/unit 230 files / 2356 tests pass; tsc clean (server + admin).
+- Real menus from prod DB (OPT, PH/RRFX, KZ) matched correctly for 11 sample questions.
+- Pre-existing: tests/e2e/human-shortcut-card.test.ts has 4 failures on clean
+  main too (no online agent in the harness → "Yes, Live Agent" never offered).
+- Not deployed yet: needs ai-cs-platform restart + admin build/restart.
