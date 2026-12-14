@@ -7,11 +7,19 @@
   gameCss.textContent = [
     '.ai-cs-game{position:relative;overflow:hidden;margin-top:6px;border-radius:14px;background:linear-gradient(160deg,#1e1b4b,#312e81);color:#fff;padding:12px 12px 14px;width:236px;box-sizing:border-box;font-family:system-ui,sans-serif}',
     '.ai-cs-game h4{margin:0 0 8px;font:800 13px system-ui;letter-spacing:.2px;text-align:center}',
-    '.ai-cs-wheel-wrap{position:relative;width:200px;height:200px;margin:6px auto 2px}',
-    '.ai-cs-wheel{position:absolute;inset:0;border-radius:50%;border:5px solid #fde68a;box-shadow:0 0 0 3px #f59e0b,0 6px 18px rgba(0,0,0,.35);transition:transform 4.2s cubic-bezier(.12,.7,.08,1)}',
-    '.ai-cs-wheel span{position:absolute;left:50%;top:50%;width:76px;margin-left:-38px;margin-top:-7px;text-align:center;font:700 9.5px/14px system-ui;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '.ai-cs-wheel-hub{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#fde68a;border:3px solid #f59e0b;display:flex;align-items:center;justify-content:center;font-size:15px;z-index:2}',
-    '.ai-cs-wheel-pin{position:absolute;left:50%;top:-10px;margin-left:-11px;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-top:22px solid #ef4444;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4));z-index:3}',
+    // spin wheel (graphics 2026-12-14): rim + bulbs, SVG face, pointer, hub, stand
+    '.ai-cs-wheel-wrap{position:relative;width:212px;height:236px;margin:8px auto 0}',
+    '.ai-cs-wheel-stand{position:absolute;left:50%;bottom:0;width:120px;height:62px;margin-left:-60px;z-index:0}',
+    '.ai-cs-wheel-rim{position:absolute;left:0;top:0;width:212px;height:212px;z-index:1;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}',
+    '.ai-cs-wheel{position:absolute;left:16px;top:16px;width:180px;height:180px;border-radius:50%;background-size:100% 100%;z-index:2;transition:transform 4.2s cubic-bezier(.12,.7,.08,1)}',
+    '.ai-cs-wheel span{position:absolute;left:50%;top:50%;width:65px;margin-top:-7px;padding-right:6px;box-sizing:border-box;transform-origin:0 50%;text-align:right;font:800 8.5px/14px system-ui;letter-spacing:-.1px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7),0 0 3px rgba(0,0,0,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.ai-cs-wheel-glow{position:absolute;left:0;top:0;width:180px;height:180px;opacity:0;pointer-events:none;transition:opacity .3s;filter:drop-shadow(0 0 5px #fde047) drop-shadow(0 0 10px rgba(253,224,71,.8))}',
+    '.ai-cs-wheel-wrap.win .ai-cs-wheel-glow{opacity:1;animation:aiCsGlow .7s ease-in-out infinite alternate}@keyframes aiCsGlow{to{opacity:.55}}',
+    '.ai-cs-wheel-hub{position:absolute;left:50%;top:106px;width:46px;height:46px;margin:-23px 0 0 -23px;z-index:4;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}',
+    '.ai-cs-wheel-pin{position:absolute;left:50%;top:-6px;width:28px;height:38px;margin-left:-14px;z-index:5;transform-origin:50% 22%;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}',
+    '.ai-cs-wheel-wrap.spin .ai-cs-wheel-pin{animation:aiCsTick .11s ease-in-out infinite alternate}@keyframes aiCsTick{from{transform:rotate(0)}to{transform:rotate(-16deg)}}',
+    '.ai-cs-wheel-bulbs i{position:absolute;left:50%;top:106px;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;z-index:2;background:#fef9c3;box-shadow:0 0 5px 1.5px #facc15;animation:aiCsBulb 1s steps(1) infinite}',
+    '.ai-cs-wheel-bulbs i:nth-child(odd){animation-delay:-.5s}.ai-cs-wheel-wrap.spin .ai-cs-wheel-bulbs i{animation-duration:.3s}.ai-cs-wheel-wrap.win .ai-cs-wheel-bulbs i{animation-duration:.4s}',
     '.ai-cs-game-res{margin-top:8px;text-align:center;font:800 14px system-ui;min-height:18px;opacity:0;transform:scale(.6);transition:all .35s cubic-bezier(.2,1.6,.4,1)}.ai-cs-game-res.show{opacity:1;transform:scale(1)}',
     '.ai-cs-scratch{position:relative;height:96px;border-radius:12px;background:#fff;color:#1e1b4b;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px}',
     '.ai-cs-scratch b{font:900 18px/1.2 ui-monospace,monospace;letter-spacing:.5px;word-break:break-all}.ai-cs-scratch small{font:600 11px system-ui;color:#6366f1;margin-top:4px}',
@@ -99,34 +107,98 @@
   function scrollLog() { try { log.scrollTop = log.scrollHeight; } catch (e) { /* no log */ } }
 
   // Spin wheel: segments = prize labels, win = the server's result index.
+  // Graphics (owner 2026-12-14 "graphic asset untuk game spin wheel"): the
+  // face, rim, pointer, hub and stand are original SVG drawn here, as data:
+  // images built from colours and numbers only. Prize labels are NOT in the
+  // SVG: they stay spans set with textContent, so customer-visible text never
+  // passes through markup.
+  var WHEEL_COLORS = ['#dc2626', '#f59e0b', '#7c3aed', '#059669', '#2563eb', '#db2777', '#ea580c', '#0d9488'];
+  function svgUri(viewBox, body) { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + viewBox + '">' + body + '</svg>'); }
+  function svgImg(cls, uri) { var im = gEl('img', cls); im.src = uri; im.alt = ''; im.setAttribute && im.setAttribute('aria-hidden', 'true'); return im; }
+  function wheelPt(deg, r) { var a = (deg - 90) * Math.PI / 180; return (r * Math.cos(a)).toFixed(2) + ' ' + (r * Math.sin(a)).toFixed(2); }
+  function wedge(a0, a1, r) { return 'M0 0L' + wheelPt(a0, r) + 'A' + r + ' ' + r + ' 0 ' + (a1 - a0 > 180 ? 1 : 0) + ' 1 ' + wheelPt(a1, r) + 'Z'; }
+  function wheelColor(i, n) { var k = i % WHEEL_COLORS.length; if (n > 1 && i === n - 1 && k === 0) k = 2; return WHEEL_COLORS[k]; }
+  var WHEEL_RIM = svgUri('-100 -100 200 200',
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fef3c7"/><stop offset=".45" stop-color="#f59e0b"/><stop offset=".7" stop-color="#fde68a"/><stop offset="1" stop-color="#92400e"/></linearGradient>'
+    + '<radialGradient id="r"><stop offset=".85" stop-color="#7f1d1d"/><stop offset=".93" stop-color="#b91c1c"/><stop offset="1" stop-color="#7f1d1d"/></radialGradient></defs>'
+    + '<circle r="99" fill="url(#g)" stroke="#78350f" stroke-width="1.5"/><circle r="94" fill="url(#r)"/><circle r="86.5" fill="url(#g)"/><circle r="85" fill="#1f1235"/>');
+  var WHEEL_PIN = svgUri('0 0 28 38',
+    '<defs><linearGradient id="p" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fde68a"/><stop offset=".5" stop-color="#f59e0b"/><stop offset="1" stop-color="#b45309"/></linearGradient></defs>'
+    + '<path d="M14 37 3.5 15A11 11 0 1 1 24.5 15z" fill="url(#p)" stroke="#78350f" stroke-width="1.6" stroke-linejoin="round"/>'
+    + '<circle cx="14" cy="11" r="5.5" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.2"/><circle cx="12.3" cy="9.3" r="1.8" fill="#fecaca"/>');
+  var WHEEL_HUB = svgUri('-23 -23 46 46',
+    '<defs><radialGradient id="h" cx=".35" cy=".3"><stop offset="0" stop-color="#fffbeb"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#92400e"/></radialGradient>'
+    + '<radialGradient id="c" cx=".4" cy=".35"><stop offset="0" stop-color="#f87171"/><stop offset="1" stop-color="#7f1d1d"/></radialGradient></defs>'
+    + '<circle r="22" fill="url(#h)" stroke="#78350f" stroke-width="1.5"/><circle r="15" fill="url(#c)" stroke="#fde68a" stroke-width="2"/>'
+    + '<path d="M0-10 2.9-4 9.5-3.1 4.7 1.5 5.9 8.1 0 5 -5.9 8.1 -4.7 1.5 -9.5-3.1 -2.9-4z" fill="#fde68a" stroke="#92400e" stroke-width=".8" stroke-linejoin="round"/>');
+  var WHEEL_STAND = svgUri('0 0 120 62',
+    '<defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7f1d1d"/><stop offset=".5" stop-color="#dc2626"/><stop offset="1" stop-color="#7f1d1d"/></linearGradient>'
+    + '<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#b45309"/></linearGradient></defs>'
+    + '<path d="M46 0h28l14 48H32z" fill="url(#s)" stroke="#450a0a" stroke-width="1.5"/>'
+    + '<rect x="12" y="46" width="96" height="14" rx="7" fill="url(#b)" stroke="#78350f" stroke-width="1.5"/>');
+  function wheelFace(n, step) {
+    var defs = '', body = '';
+    for (var i = 0; i < n; i++) {
+      var c = wheelColor(i, n);
+      defs += '<radialGradient id="s' + i + '" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="85"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".35" stop-color="' + c + '"/><stop offset=".92" stop-color="' + c + '"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>';
+      body += n === 1 ? '<circle r="85" fill="url(#s0)"/>' : '<path d="' + wedge(i * step, (i + 1) * step, 85) + '" fill="url(#s' + i + ')"/>';
+    }
+    // dividers, pegs, inner ring and a soft top sheen
+    for (var j = 0; n > 1 && j < n; j++) {
+      body += '<path d="M0 0L' + wheelPt(j * step, 85) + '" stroke="#fde68a" stroke-width="1.6"/>';
+      var peg = wheelPt(j * step, 79).split(' ');
+      body += '<circle cx="' + peg[0] + '" cy="' + peg[1] + '" r="3" fill="#fef3c7" stroke="#92400e" stroke-width="1"/>';
+    }
+    body += '<circle r="84" fill="none" stroke="#fde68a" stroke-width="1.5" stroke-opacity=".8"/>'
+      + '<path d="M-60-60A85 85 0 0 1 60-60L0 0z" fill="#fff" fill-opacity=".07"/>';
+    return svgUri('-85 -85 170 170', '<defs>' + defs + '</defs>' + body);
+  }
+  function wheelGlow(step) {
+    var half = Math.min(step, 359.9) / 2;
+    return svgUri('-85 -85 170 170', '<path d="' + wedge(-half, half, 84) + '" fill="#fef9c3" fill-opacity=".3" stroke="#fde047" stroke-width="4.5" stroke-linejoin="round"/>');
+  }
   function spinWheelCard(g, done) {
     var card = gameCard('🎡 ' + g.title);
     var wrap = gEl('div', 'ai-cs-wheel-wrap'); var wheel = gEl('div', 'ai-cs-wheel');
     var segs = (g.segments && g.segments.length ? g.segments : ['🎁']); var n = segs.length; var step = 360 / n;
-    var stops = segs.map(function (_, i) { return GAME_COLORS[i % GAME_COLORS.length] + ' ' + (i * step) + 'deg ' + ((i + 1) * step) + 'deg'; });
-    wheel.style.background = 'conic-gradient(' + stops.join(',') + ')';
+    wheel.style.backgroundImage = 'url("' + wheelFace(n, step) + '")';
+    var win = Math.max(0, Math.min(n - 1, Number(g.win) || 0));
+    // the win highlight rides on the wheel, under the winning slice, so the
+    // stop jitter can never put it beside the prize
+    var glow = svgImg('ai-cs-wheel-glow', wheelGlow(step));
+    glow.style.transform = 'rotate(' + ((win + 0.5) * step) + 'deg)';
+    wheel.appendChild(glow);
     segs.forEach(function (label, i) {
       var s = gEl('span', null, String(label).slice(0, 14));
-      s.style.transform = 'rotate(' + ((i + 0.5) * step) + 'deg) translateY(-58px)';
+      s.style.transform = 'rotate(' + ((i + 0.5) * step - 90) + 'deg) translateX(25px)';
       wheel.appendChild(s);
     });
-    wrap.appendChild(gEl('div', 'ai-cs-wheel-pin')); wrap.appendChild(wheel); wrap.appendChild(gEl('div', 'ai-cs-wheel-hub', '★'));
+    var bulbs = gEl('div', 'ai-cs-wheel-bulbs');
+    for (var b = 0; b < 16; b++) { var bi = gEl('i'); bi.style.transform = 'rotate(' + (b * 22.5) + 'deg) translateY(-96px)'; bulbs.appendChild(bi); }
+    wrap.appendChild(svgImg('ai-cs-wheel-stand', WHEEL_STAND));
+    wrap.appendChild(svgImg('ai-cs-wheel-rim', WHEEL_RIM));
+    wrap.appendChild(bulbs);
+    wrap.appendChild(wheel);
+    wrap.appendChild(svgImg('ai-cs-wheel-hub', WHEEL_HUB));
+    wrap.appendChild(svgImg('ai-cs-wheel-pin', WHEEL_PIN));
     card.appendChild(wrap);
     var res = gEl('div', 'ai-cs-game-res', ''); card.appendChild(res);
     add('bot', null, null, null, card); scrollLog();
-    var win = Math.max(0, Math.min(n - 1, Number(g.win) || 0));
     var jitter = (Math.random() - 0.5) * step * 0.6;
     var target = 360 * 6 + (360 - ((win + 0.5) * step)) + jitter;
     var finished = false;
     function finish() {
       if (finished) return; finished = true;
+      wrap.classList.remove('spin');
+      if (g.won) wrap.classList.add('win');
       res.textContent = g.won ? '🎉 ' + segs[win] : '🍀 ' + segs[win];
       res.classList.add('show');
       if (g.won) confetti(card);
       setTimeout(function () { if (done) done(); scrollLog(); }, 650);
     }
-    setTimeout(function () { wheel.style.transform = 'rotate(' + target + 'deg)'; }, 350);
-    wheel.addEventListener('transitionend', finish);
+    setTimeout(function () { wrap.classList.add('spin'); wheel.style.transform = 'rotate(' + target + 'deg)'; }, 350);
+    setTimeout(function () { wrap.classList.remove('spin'); }, 350 + 3300); // the pointer stops ticking as the wheel crawls
+    wheel.addEventListener('transitionend', function (e) { if (!e || e.target === wheel) finish(); });
     setTimeout(finish, 5200); // reduced-motion / no transition fallback
   }
 

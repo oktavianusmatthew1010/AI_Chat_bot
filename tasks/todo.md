@@ -3745,3 +3745,15 @@ marquee, alternating bulbs, cylinder-shaded reels, gold payline arrows, a
 spin blur, and a win glow + symbol pop. Result logic unchanged (server draw).
 Verified with headless Chromium screenshots (lose, win, all 8 symbols) of
 /play/demo?g=slot; tests/unit/campaign-games-render.test.ts now reads the img alt.
+
+## v1.46.5 — Spin wheel graphics (2026-12-14)
+Owner: "buat juga graphic asset untuk game spin wheel". Original SVG art drawn
+in widget-games.client.js: shaded jewel-tone segments with gold dividers and
+pegs, a gold/red rim with 16 blinking bulbs (faster while spinning / on a win),
+a gold pointer that ticks while the wheel turns, a gem hub with a star, a
+pedestal, and a glowing highlight that rides on the winning slice (so the stop
+jitter never misplaces it). Labels now run radially (more room) and stay
+textContent spans — prize text never goes into SVG markup. Result logic
+unchanged (server draw). Verified: headless Chromium screenshots with 4/5/8
+segments (win, lose, mid-spin), no page errors; render + campaigns tests 61/61;
+generated chatbot-plugin.js passes node --check.
