@@ -2695,6 +2695,17 @@ export function registerAdminApi(app: FastifyInstance): void {
     if ('error' in r) return reply.code(404).send({ ok: false, reason: r.error });
     return { ok: true, ...r };
   });
+  // Export for review (owner 2026-12-14): the market menu + every brand copy, one row per button.
+  app.get<{ Params: { market: string } }>('/admin/api/markets/:market/quick-menu.xlsx', async (req, reply) => {
+    if (!requireRole(req, reply, canEditConfig)) return;
+    const { quickMenuExportXlsx } = await import('./quick-menu-export.js');
+    let buf: Buffer;
+    try { buf = await quickMenuExportXlsx(req.params.market); }
+    catch (err) { return reply.code(404).send({ ok: false, reason: String((err as Error).message ?? err) }); }
+    return reply.header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .header('Content-Disposition', `attachment; filename="suggested-services-${req.params.market.toUpperCase()}-${new Date().toISOString().slice(0, 10)}.xlsx"`)
+      .send(buf);
+  });
   app.put<{ Params: { market: string }; Body: { company?: string | null; tree?: unknown } }>('/admin/api/markets/:market/quick-menu', async (req, reply) => {
     const s = requireRole(req, reply, canEditConfig);
     if (!s) return;

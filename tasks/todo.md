@@ -3729,3 +3729,10 @@ text in the web widget (no button).
 - Pre-existing: tests/e2e/human-shortcut-card.test.ts has 4 failures on clean
   main too (no online agent in the harness → "Yes, Live Agent" never offered).
 - Not deployed yet: needs ai-cs-platform restart + admin build/restart.
+
+## v1.46.3 — Suggested Services export for review (owner 2026-12-14)
+Team → Suggested Services → "⬇ Export Excel" (`GET /admin/api/markets/:market/quick-menu.xlsx`,
+src/admin/quick-menu-export.ts): the market menu + each brand's own copy, one
+row per button (Menu, Topik, Sub-topik, Tombol, Pertanyaan, Ikon, saved by/at)
+plus empty review columns; sheet "Ringkasan" with counts. Verified on the prod
+OPT (8 buttons) and PH (72) menus; tests/unit/quick-menu-export.test.ts.

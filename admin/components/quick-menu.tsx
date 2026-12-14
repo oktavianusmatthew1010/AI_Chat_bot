@@ -144,6 +144,8 @@ export function TeamQuickMenu() {
           <option value="">{MARKET} — all brands</option>
           {companies.map((c) => <option key={c} value={c}>{c}{cfg?.customised.includes(c) ? ' ✎ own menu' : ''}</option>)}
         </select>
+        <a href={`/admin/api/markets/${MARKET}/quick-menu.xlsx`} className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+          title="Semua menu market ini (menu market + menu brand sendiri), satu baris per tombol, dengan kolom review">⬇ Export Excel</a>
         {cfg?.updatedAt && <span className="text-xs text-slate-400">Saved {new Date(cfg.updatedAt).toLocaleString()}{cfg.updatedBy ? ` by ${cfg.updatedBy}` : ''}</span>}
       </div>
       {err && <div className="text-sm text-rose-600">{err}</div>}
