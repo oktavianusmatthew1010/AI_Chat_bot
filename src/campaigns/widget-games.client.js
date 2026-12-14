@@ -29,15 +29,30 @@
     '.ai-cs-quiz-o:hover{background:rgba(255,255,255,.24)}.ai-cs-quiz-o.picked{background:#f59e0b;color:#1e1b4b;transform:scale(1.03)}.ai-cs-quiz-o:disabled{cursor:default}',
     '.ai-cs-confetti{position:absolute;top:-10px;width:7px;height:11px;border-radius:2px;animation:aiCsFall 1.8s ease-in forwards;pointer-events:none}',
     '@keyframes aiCsFall{to{transform:translateY(330px) rotate(540deg);opacity:.2}}',
-    // slot
-    '.ai-cs-slot{position:relative;margin:4px auto 0;padding:10px 8px;border-radius:14px;background:linear-gradient(180deg,#7c2d12,#451a03);border:3px solid #fbbf24;box-shadow:inset 0 0 12px rgba(0,0,0,.6)}',
-    '.ai-cs-slot.lit{animation:aiCsLights .35s steps(2) infinite}@keyframes aiCsLights{0%{border-color:#fbbf24}100%{border-color:#fef3c7}}',
-    '.ai-cs-reels{display:flex;gap:6px;justify-content:center}',
-    '.ai-cs-reel{width:58px;height:62px;overflow:hidden;border-radius:9px;background:linear-gradient(180deg,#e5e7eb,#fff 30%,#fff 70%,#e5e7eb);box-shadow:inset 0 3px 6px rgba(0,0,0,.35)}',
-    '.ai-cs-strip{display:flex;flex-direction:column;will-change:transform}',
-    '.ai-cs-strip b{display:flex;height:62px;align-items:center;justify-content:center;font-size:32px;line-height:1}',
-    '.ai-cs-slot-line{position:absolute;left:6px;right:6px;top:50%;height:2px;margin-top:-1px;background:rgba(239,68,68,.55);pointer-events:none}',
-    '.ai-cs-legend{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:8px}.ai-cs-legend span{font:600 10px system-ui;background:rgba(255,255,255,.14);border-radius:999px;padding:2px 7px}',
+    // slot — cabinet (owner 2026-12-14: better graphics). Symbols are the
+    // SVGs in SLOT_ART below, so every phone shows the same art (emoji differ
+    // per OS).
+    '.ai-cs-slot{position:relative;margin:4px auto 0;padding:24px 9px 16px;border-radius:16px;background:linear-gradient(180deg,#dc2626 0%,#991b1b 55%,#7f1d1d 100%);border:3px solid #fcd34d;box-shadow:0 0 0 2px #92400e,inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.25),0 8px 18px rgba(0,0,0,.45)}',
+    '.ai-cs-slot-top{position:absolute;left:50%;top:4px;transform:translateX(-50%);padding:1px 12px;border-radius:999px;background:linear-gradient(180deg,#1c1917,#44403c);border:1.5px solid #fcd34d;font:900 10px/14px system-ui;letter-spacing:2.5px;color:#fde68a;text-shadow:0 0 6px #f59e0b,0 0 2px #fbbf24;white-space:nowrap}',
+    '.ai-cs-bulbs{position:absolute;display:flex;justify-content:space-between;pointer-events:none}.ai-cs-bulbs.t{top:6px;left:10px;width:40px}.ai-cs-bulbs.t2{top:6px;right:10px;width:40px}.ai-cs-bulbs.b{bottom:5px;left:12px;right:12px}',
+    '.ai-cs-bulbs i{width:5px;height:5px;border-radius:50%;background:#fef9c3;box-shadow:0 0 4px 1px #facc15;animation:aiCsBulb 1s steps(1) infinite}.ai-cs-bulbs i:nth-child(odd){animation-delay:-.5s}',
+    '@keyframes aiCsBulb{0%{background:#fef9c3;box-shadow:0 0 5px 1.5px #facc15}50%{background:#a16207;box-shadow:none}}',
+    '.ai-cs-slot.lit .ai-cs-bulbs i{animation-duration:.24s}.ai-cs-slot.lit .ai-cs-bulbs i:nth-child(odd){animation-delay:-.12s}',
+    '.ai-cs-slot.lit{animation:aiCsLights .35s steps(2) infinite}@keyframes aiCsLights{0%{border-color:#fcd34d}100%{border-color:#fffbeb}}',
+    '.ai-cs-reels{position:relative;display:flex;gap:4px;justify-content:center;padding:5px;border-radius:10px;background:#1c1917;box-shadow:inset 0 2px 6px rgba(0,0,0,.85),0 0 0 2px #fcd34d,0 0 0 3px #92400e}',
+    '.ai-cs-reel{position:relative;width:56px;height:62px;overflow:hidden;border-radius:7px;background:#fffdf7;transition:box-shadow .3s}',
+    '.ai-cs-reel:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,0) 30%,rgba(255,255,255,.18) 46%,rgba(0,0,0,0) 56%,rgba(0,0,0,0) 70%,rgba(0,0,0,.5))}',
+    '.ai-cs-strip{display:flex;flex-direction:column;will-change:transform}.ai-cs-strip.spin{filter:blur(.7px)}',
+    '.ai-cs-strip b{display:flex;height:62px;align-items:center;justify-content:center;line-height:1}',
+    '.ai-cs-strip img{width:44px;height:44px;display:block;-webkit-user-drag:none;user-select:none;filter:drop-shadow(0 2px 1.5px rgba(0,0,0,.3))}',
+    '.ai-cs-slot-line{position:absolute;left:4px;right:4px;top:50%;height:2px;margin-top:-1px;background:linear-gradient(90deg,rgba(250,204,21,0),rgba(250,204,21,.55) 12%,rgba(250,204,21,.55) 88%,rgba(250,204,21,0));pointer-events:none;z-index:2}',
+    '.ai-cs-slot-arw{position:absolute;top:50%;margin-top:-7px;width:0;height:0;border-top:7px solid transparent;border-bottom:7px solid transparent;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5));z-index:3}',
+    '.ai-cs-slot-arw.l{left:-6px;border-left:9px solid #fcd34d}.ai-cs-slot-arw.r{right:-6px;border-right:9px solid #fcd34d}',
+    '.ai-cs-slot.win .ai-cs-reel{outline:2.5px solid #facc15;outline-offset:-1px;box-shadow:0 0 14px 4px rgba(250,204,21,.9)}',
+    '.ai-cs-slot.win .ai-cs-strip b:last-child img{animation:aiCsSymPop .55s cubic-bezier(.2,1.8,.4,1) 3}@keyframes aiCsSymPop{50%{transform:scale(1.22) rotate(-6deg)}}',
+    '.ai-cs-legend{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:9px}',
+    '.ai-cs-legend span{display:inline-flex;align-items:center;gap:1px;font:700 10px system-ui;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:2px 8px 2px 5px}',
+    '.ai-cs-legend img{width:13px;height:13px;display:block}.ai-cs-legend i{font-style:normal;margin-left:4px}',
     // mystery box
     '.ai-cs-boxes{display:flex;gap:10px;justify-content:center;margin:14px 0 4px;perspective:400px}',
     '.ai-cs-mbox{position:relative;width:58px;height:54px;cursor:pointer;transition:transform .25s,opacity .4s}.ai-cs-mbox:hover{transform:translateY(-4px)}',
@@ -115,42 +130,111 @@
     setTimeout(finish, 5200); // reduced-motion / no transition fallback
   }
 
-  var SLOT_SYMBOLS = ['💎', '🍒', '⭐', '🔔', '👑', '🍋', '🍀', '💰'];
+  // Slot symbols: original SVG art (owner 2026-12-14), drawn for this widget.
+  // Each is its own data: image, so gradient ids never clash. The emoji is the
+  // img's alt text (screen readers / an image that fails to load).
+  var SLOT_SYMBOLS = ['💎', '🍒', '⭐', '🔔', '👑', '🍋', '🍀', '7'];
+  var SLOT_ART = [
+    // diamond
+    '<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a5f3fc"/><stop offset=".5" stop-color="#38bdf8"/><stop offset="1" stop-color="#0369a1"/></linearGradient></defs>'
+    + '<path d="M12 23 21 10h22l9 13-20 32z" fill="url(#a)" stroke="#0c4a6e" stroke-width="2.2" stroke-linejoin="round"/>'
+    + '<path d="M21 10l6 13H12z" fill="#e0f2fe" opacity=".85"/><path d="M12 23h15l5 32z" fill="#7dd3fc" opacity=".7"/><path d="M37 23h15L32 55z" fill="#075985" opacity=".5"/><path d="M27 23 32 10l5 13z" fill="#bae6fd" opacity=".8"/>'
+    + '<path d="M12 23h40M21 10l6 13 5 32 5-32 6-13M27 23l5-13 5 13" fill="none" stroke="#f0f9ff" stroke-width="1.2" stroke-linejoin="round" opacity=".75"/>'
+    + '<path d="M47 6l1.5 3.5L52 11l-3.5 1.5L47 16l-1.5-3.5L42 11l3.5-1.5z" fill="#fff"/>',
+    // cherries
+    '<defs><radialGradient id="r" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fecaca"/><stop offset=".4" stop-color="#ef4444"/><stop offset="1" stop-color="#7f1d1d"/></radialGradient></defs>'
+    + '<path d="M21 36C23 24 31 15 42 9M44 37c-2-12-4-20-2-28" fill="none" stroke="#3f6212" stroke-width="3.2" stroke-linecap="round"/>'
+    + '<path d="M42 9c7-5 16-2 17 5-8 3-14 1-17-5z" fill="#84cc16" stroke="#365314" stroke-width="1.6" stroke-linejoin="round"/><path d="M44 10c5 0 9 1 13 3" stroke="#365314" stroke-width="1" fill="none"/>'
+    + '<circle cx="20" cy="44" r="11.5" fill="url(#r)" stroke="#7f1d1d" stroke-width="1.6"/><circle cx="44" cy="46" r="11.5" fill="url(#r)" stroke="#7f1d1d" stroke-width="1.6"/>'
+    + '<ellipse cx="15.5" cy="39.5" rx="3.4" ry="2.2" fill="#fff" opacity=".85" transform="rotate(-30 15.5 39.5)"/><ellipse cx="39.5" cy="41.5" rx="3.4" ry="2.2" fill="#fff" opacity=".85" transform="rotate(-30 39.5 41.5)"/>',
+    // star
+    '<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fef08a"/><stop offset=".55" stop-color="#facc15"/><stop offset="1" stop-color="#ea580c"/></linearGradient></defs>'
+    + '<path d="M32 6l7 17.6 19 1.2-14.6 12.1L48 55.5 32 45.3 16 55.5l4.6-18.6L6 24.8l19-1.2z" fill="url(#s)" stroke="#9a3412" stroke-width="2.4" stroke-linejoin="round"/>'
+    + '<path d="M32 13l4.8 12.3-4.8 2.7zM14 27l11.5.7 1.5 4.8z" fill="#fff" opacity=".6"/><circle cx="26" cy="33" r="2.2" fill="#7c2d12"/><circle cx="38" cy="33" r="2.2" fill="#7c2d12"/><path d="M28 39c2.5 2.5 5.5 2.5 8 0" stroke="#7c2d12" stroke-width="2" fill="none" stroke-linecap="round"/>',
+    // bell
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fde68a"/><stop offset=".45" stop-color="#f59e0b"/><stop offset="1" stop-color="#b45309"/></linearGradient></defs>'
+    + '<circle cx="32" cy="8" r="3.6" fill="#d97706" stroke="#78350f" stroke-width="1.8"/><circle cx="32" cy="54" r="5.5" fill="#b45309" stroke="#78350f" stroke-width="2"/>'
+    + '<path d="M32 10c-10 0-15 9-15 19v9l-6 8h42l-6-8v-9c0-10-5-19-15-19z" fill="url(#g)" stroke="#78350f" stroke-width="2.2" stroke-linejoin="round"/>'
+    + '<rect x="9" y="45" width="46" height="6.5" rx="3.2" fill="#f59e0b" stroke="#78350f" stroke-width="2"/><path d="M24 17c-3 4-3.5 11-3.5 17" stroke="#fff" stroke-width="3.2" stroke-linecap="round" opacity=".65" fill="none"/>',
+    // crown
+    '<defs><linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fef08a"/><stop offset=".6" stop-color="#f59e0b"/><stop offset="1" stop-color="#b45309"/></linearGradient></defs>'
+    + '<path d="M10 45 7 19l14 12 11-19 11 19 14-12-3 26z" fill="url(#c)" stroke="#78350f" stroke-width="2.2" stroke-linejoin="round"/>'
+    + '<rect x="9" y="43" width="46" height="10" rx="2.5" fill="#f59e0b" stroke="#78350f" stroke-width="2.2"/>'
+    + '<circle cx="7" cy="18" r="3.6" fill="#fde68a" stroke="#78350f" stroke-width="1.6"/><circle cx="32" cy="11" r="3.8" fill="#fde68a" stroke="#78350f" stroke-width="1.6"/><circle cx="57" cy="18" r="3.6" fill="#fde68a" stroke="#78350f" stroke-width="1.6"/>'
+    + '<circle cx="32" cy="48" r="3.3" fill="#ef4444" stroke="#7f1d1d" stroke-width="1"/><circle cx="20" cy="48" r="2.6" fill="#3b82f6" stroke="#1e3a8a" stroke-width="1"/><circle cx="44" cy="48" r="2.6" fill="#10b981" stroke="#064e3b" stroke-width="1"/>'
+    + '<path d="M15 39l-1.5-12" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".6"/>',
+    // lemon
+    '<defs><radialGradient id="y" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fefce8"/><stop offset=".45" stop-color="#facc15"/><stop offset="1" stop-color="#a16207"/></radialGradient></defs>'
+    + '<g transform="rotate(-22 32 36)"><path d="M6 36c4-1 5-3 7-6 5-8 13-11 19-11s14 3 19 11c2 3 3 5 7 6-4 1-5 3-7 6-5 8-13 11-19 11s-14-3-19-11c-2-3-3-5-7-6z" fill="url(#y)" stroke="#a16207" stroke-width="2.2" stroke-linejoin="round"/>'
+    + '<ellipse cx="25" cy="29" rx="8" ry="3.4" fill="#fff" opacity=".6"/></g>'
+    + '<path d="M38 15c4-8 14-9 18-5-4 5-12 7-18 5z" fill="#84cc16" stroke="#365314" stroke-width="1.6" stroke-linejoin="round"/>',
+    // four-leaf clover
+    '<defs><linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#86efac"/><stop offset="1" stop-color="#15803d"/></linearGradient></defs>'
+    + '<path d="M33 31c4 9 9 17 15 23" stroke="#166534" stroke-width="3.4" fill="none" stroke-linecap="round"/>'
+    + '<g transform="translate(32 30)" fill="url(#k)" stroke="#14532d" stroke-width="1.8" stroke-linejoin="round">'
+    + '<path d="M0 0C-13-5-14-21-6-22c3 0 5 2 6 5 1-3 3-5 6-5 8 1 7 17-6 22z"/><path d="M0 0C-13-5-14-21-6-22c3 0 5 2 6 5 1-3 3-5 6-5 8 1 7 17-6 22z" transform="rotate(90)"/>'
+    + '<path d="M0 0C-13-5-14-21-6-22c3 0 5 2 6 5 1-3 3-5 6-5 8 1 7 17-6 22z" transform="rotate(180)"/><path d="M0 0C-13-5-14-21-6-22c3 0 5 2 6 5 1-3 3-5 6-5 8 1 7 17-6 22z" transform="rotate(270)"/></g>'
+    + '<ellipse cx="27" cy="13" rx="3.5" ry="2" fill="#fff" opacity=".7"/><circle cx="32" cy="30" r="2.4" fill="#166534"/>',
+    // lucky seven
+    '<defs><linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fca5a5"/><stop offset=".45" stop-color="#ef4444"/><stop offset="1" stop-color="#991b1b"/></linearGradient></defs>'
+    + '<path d="M13 9h39v9C41 29 35 40 32 56H18c3-15 10-28 19-36H13z" fill="url(#v)" stroke="#fcd34d" stroke-width="5" stroke-linejoin="round" paint-order="stroke"/>'
+    + '<path d="M13 9h39v9C41 29 35 40 32 56H18c3-15 10-28 19-36H13z" fill="none" stroke="#7f1d1d" stroke-width="1.6" stroke-linejoin="round"/>'
+    + '<path d="M17 12.5h30" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".65"/>'
+  ];
+  var slotArtUri = [];
+  function slotImg(i) {
+    var k = i % SLOT_ART.length;
+    if (!slotArtUri[k]) slotArtUri[k] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' + SLOT_ART[k] + '</svg>');
+    var im = document.createElement('img'); im.src = slotArtUri[k]; im.alt = SLOT_SYMBOLS[k]; im.draggable = false;
+    return im;
+  }
   // Jackpot slot: 3 reels; three of the same symbol = that prize. The server
   // already drew it — a "lost" draw lands on three different symbols.
   function slotCard(g, done) {
     var card = gameCard('🎰 ' + g.title);
     var segs = (g.segments && g.segments.length ? g.segments : ['🎁']);
     var n = segs.length, win = Math.max(0, Math.min(n - 1, Number(g.win) || 0));
-    var sym = function (i) { return SLOT_SYMBOLS[i % SLOT_SYMBOLS.length]; };
-    var box = gEl('div', 'ai-cs-slot'); var reels = gEl('div', 'ai-cs-reels'); box.appendChild(reels); box.appendChild(gEl('div', 'ai-cs-slot-line'));
+    var symOf = function (i) { return i % SLOT_SYMBOLS.length; };
+    var box = gEl('div', 'ai-cs-slot');
+    [['t', 4], ['t2', 4], ['b', 16]].forEach(function (x) { var row = gEl('div', 'ai-cs-bulbs ' + x[0]); for (var q = 0; q < x[1]; q++) row.appendChild(gEl('i')); box.appendChild(row); });
+    box.appendChild(gEl('div', 'ai-cs-slot-top', 'JACKPOT'));
+    var reels = gEl('div', 'ai-cs-reels'); box.appendChild(reels);
+    reels.appendChild(gEl('div', 'ai-cs-slot-line')); reels.appendChild(gEl('div', 'ai-cs-slot-arw l')); reels.appendChild(gEl('div', 'ai-cs-slot-arw r'));
     var finals;
     if (g.won) finals = [win, win, win];
-    else { var a = win, b = (win + 1) % Math.max(n, 3), c = (win + 2) % Math.max(n, 3); finals = [a, b, c]; if (sym(a) === sym(b) && sym(b) === sym(c)) finals[2] = a + 1; }
+    else { var a = win, b = (win + 1) % Math.max(n, 3), c = (win + 2) % Math.max(n, 3); finals = [a, b, c]; if (symOf(a) === symOf(b) && symOf(b) === symOf(c)) finals[2] = a + 1; }
     var strips = [];
     for (var r = 0; r < 3; r++) {
       var reel = gEl('div', 'ai-cs-reel'); var strip = gEl('div', 'ai-cs-strip');
       var count = 14 + r * 5;
-      for (var k = 0; k < count; k++) strip.appendChild(gEl('b', null, sym(Math.floor(Math.random() * Math.max(n, 3)))));
-      strip.appendChild(gEl('b', null, sym(finals[r])));
+      for (var k = 0; k < count; k++) { var cell = gEl('b'); cell.appendChild(slotImg(symOf(Math.floor(Math.random() * Math.max(n, 3))))); strip.appendChild(cell); }
+      var last = gEl('b'); last.appendChild(slotImg(symOf(finals[r]))); strip.appendChild(last);
       reel.appendChild(strip); reels.appendChild(reel); strips.push({ el: strip, count: count });
     }
     card.appendChild(box);
     var legend = gEl('div', 'ai-cs-legend');
-    segs.slice(0, 8).forEach(function (l, i) { legend.appendChild(gEl('span', null, sym(i) + sym(i) + sym(i) + ' ' + String(l).slice(0, 16))); });
+    segs.slice(0, 8).forEach(function (l, i) {
+      var pill = gEl('span');
+      for (var j = 0; j < 3; j++) pill.appendChild(slotImg(symOf(i)));
+      pill.appendChild(gEl('i', null, String(l).slice(0, 16)));
+      legend.appendChild(pill);
+    });
     card.appendChild(legend);
     var res = gEl('div', 'ai-cs-game-res', ''); card.appendChild(res);
     add('bot', null, null, null, card); scrollLog();
     setTimeout(function () {
       strips.forEach(function (s, r) {
-        s.el.style.transition = 'transform ' + (1.5 + r * 0.6) + 's cubic-bezier(.15,.75,.2,1.04)';
+        var dur = 1.5 + r * 0.6;
+        s.el.classList.add('spin');
+        s.el.style.transition = 'transform ' + dur + 's cubic-bezier(.15,.75,.2,1.04)';
         s.el.style.transform = 'translateY(-' + (s.count * 62) + 'px)';
+        setTimeout(function () { s.el.classList.remove('spin'); }, dur * 1000 - 250);
       });
     }, 300);
     setTimeout(function () {
       res.textContent = g.won ? '🎉 JACKPOT! ' + segs[win] : '🍀 ' + segs[win];
       res.classList.add('show');
-      if (g.won) { box.classList.add('lit'); confetti(card); setTimeout(function () { box.classList.remove('lit'); }, 2600); }
+      if (g.won) { box.classList.add('lit'); box.classList.add('win'); confetti(card); setTimeout(function () { box.classList.remove('lit'); }, 2600); }
       setTimeout(function () { if (done) done(); scrollLog(); }, 650);
     }, 300 + (1.5 + 2 * 0.6) * 1000 + 150);
   }

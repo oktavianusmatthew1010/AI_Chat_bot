@@ -58,8 +58,10 @@ describe('widget game renderer', () => {
     for (const won of [true, false]) {
       const { showGame, cards } = load();
       showGame({ kind: 'spin', style: 'slot', title: 'T', segments: segs, win: won ? 1 : 3, won });
-      const last = find(cards[0]!, 'ai-cs-strip').map((s) => s.children[s.children.length - 1]!.textContent);
-      expect(new Set(last).size === 1).toBe(won);
+      // Symbols are SVG images (2026-12-14); the symbol is the img's alt.
+      const imgs = find(cards[0]!, 'ai-cs-strip').map((s) => s.children[s.children.length - 1]!.children[0] as unknown as { tag: string; alt: string; src: string });
+      for (const im of imgs) { expect(im.tag).toBe('img'); expect(im.src).toMatch(/^data:image\/svg\+xml/); expect(im.alt).toBeTruthy(); }
+      expect(new Set(imgs.map((im) => im.alt)).size === 1).toBe(won);
     }
   });
   it('box / angpao open by themselves when nobody taps', () => {

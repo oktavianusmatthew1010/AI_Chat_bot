@@ -1,6 +1,6 @@
 {
   "name": "ai-cs-platform",
-  "version": "1.46.3",
+  "version": "1.46.4",
   "private": true,
   "type": "module",
   "description": "Multi-market AI customer-service platform (iGaming). Pluggable BO adapters, LiveChat connector, RAG over SOPs, deterministic KYC, tiered de-escalation.",

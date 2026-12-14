@@ -3736,3 +3736,12 @@ src/admin/quick-menu-export.ts): the market menu + each brand's own copy, one
 row per button (Menu, Topik, Sub-topik, Tombol, Pertanyaan, Ikon, saved by/at)
 plus empty review columns; sheet "Ringkasan" with counts. Verified on the prod
 OPT (8 buttons) and PH (72) menus; tests/unit/quick-menu-export.test.ts.
+
+## v1.46.4 — Slot mini game graphics (owner 2026-12-14)
+widget-games.client.js: the slot's emoji symbols are replaced by 8 original
+SVG symbols (SLOT_ART: diamond, cherries, star, bell, crown, lemon, clover,
+lucky 7 — same art on every device), a red/gold cabinet with a JACKPOT
+marquee, alternating bulbs, cylinder-shaded reels, gold payline arrows, a
+spin blur, and a win glow + symbol pop. Result logic unchanged (server draw).
+Verified with headless Chromium screenshots (lose, win, all 8 symbols) of
+/play/demo?g=slot; tests/unit/campaign-games-render.test.ts now reads the img alt.
