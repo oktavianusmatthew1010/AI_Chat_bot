@@ -19,6 +19,7 @@ const PLAY_INTRO: Record<GameStyle, { id: string; en: string; emoji: string }> =
   scratch: { id: 'Kartu digosok…', en: 'Scratching…', emoji: '🪙' },
   angpao: { id: 'Angpao dibuka…', en: 'The red packet opens…', emoji: '🧧' },
   circuit: { id: 'Semua lampu menyala…', en: 'Every bulb lights up…', emoji: '💡' },
+  fishing: { id: 'Kail ditarik…', en: 'The line comes up…', emoji: '🎣' },
 };
 const intro = (c: C, lang: Lang) => { const x = PLAY_INTRO[styleOf(c)]; return `${x.emoji} ${x[lang]}`; };
 const pick = <X>(xs: X[]): X => xs[Math.floor(Math.random() * xs.length)]!;
@@ -76,8 +77,8 @@ export const T = {
       : `${intro(c, 'en')} 🎉\n\nYou won **${p.label}**!\n${rewardLine(a, null, 'en')}${again.en[c.limitPeriod] ?? ''}`,
   },
   spinLink: {
-    id: (name: string, url: string, style: GameStyle = 'wheel') => `${PLAY_INTRO[style].emoji} **${name}** — ${style === 'wheel' ? 'putar roda hadiahmu' : style === 'circuit' ? 'nyalakan semua lampunya untuk membuka hadiah' : 'mainkan game-nya'} di sini:\n${url}\n\n(Link khusus untuk Anda, berlaku 30 menit. Hasilnya otomatis dikirim ke chat ini.)`,
-    en: (name: string, url: string, style: GameStyle = 'wheel') => `${PLAY_INTRO[style].emoji} **${name}** — ${style === 'wheel' ? 'spin your prize wheel' : style === 'circuit' ? 'light every bulb to unlock your prize' : 'play it'} here:\n${url}\n\n(Personal link, valid for 30 minutes. The result is sent to this chat automatically.)`,
+    id: (name: string, url: string, style: GameStyle = 'wheel') => `${PLAY_INTRO[style].emoji} **${name}** — ${style === 'wheel' ? 'putar roda hadiahmu' : style === 'circuit' ? 'nyalakan semua lampunya untuk membuka hadiah' : style === 'fishing' ? 'lempar kail dan tangkap hadiahmu' : 'mainkan game-nya'} di sini:\n${url}\n\n(Link khusus untuk Anda, berlaku 30 menit. Hasilnya otomatis dikirim ke chat ini.)`,
+    en: (name: string, url: string, style: GameStyle = 'wheel') => `${PLAY_INTRO[style].emoji} **${name}** — ${style === 'wheel' ? 'spin your prize wheel' : style === 'circuit' ? 'light every bulb to unlock your prize' : style === 'fishing' ? 'cast the line and reel in your prize' : 'play it'} here:\n${url}\n\n(Personal link, valid for 30 minutes. The result is sent to this chat automatically.)`,
   },
   alreadyCheckedIn: {
     id: (streak: number, day: number, days: number) => `✅ Anda sudah check-in hari ini (hari ke-${day} dari ${days}, streak ${streak} hari). Balik lagi besok supaya streak tidak putus! 🔥`,

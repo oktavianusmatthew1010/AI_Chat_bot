@@ -3757,3 +3757,21 @@ textContent spans — prize text never goes into SVG markup. Result logic
 unchanged (server draw). Verified: headless Chromium screenshots with 4/5/8
 segments (win, lose, mid-spin), no page errors; render + campaigns tests 61/61;
 generated chatbot-plugin.js passes node --check.
+
+## v1.46.6 — Mystery box graphics + new "Mancing Hadiah" fishing game (2026-12-15)
+Owner: "buat juga graphic asset untuk game mystery box" + "buatkan game baru
+untuk fishing, asset yang bagus jgn kelihatan murahan".
+- Mystery box: original SVG gift boxes (patterned paper, ribbon, bow; body and
+  lid separate so the lid flies off), spotlight stage, idle wobble, light burst
+  + twinkles on open (softer on a loss), one centred prize tag.
+- New style `fishing` (trigger MANCING; aliases MANCING HADIAH, MAIN MANCING,
+  PANCING HADIAH, LEMPAR KAIL, LUCKY FISHING). Guard: no bare FISHING / TEMBAK
+  IKAN (casino fish games). Sunset lake scene, rocking boat + rod, swimming
+  fish, bubbles, cast → bite (bobber dips, "!") → TARIK → golden fish (win) or
+  old boot (loss) with splash and tag. Auto-casts after 30 s, auto-pulls 4 s
+  after the bite; tap timing never changes the server's draw.
+- Wired into rules, texts, play page (+ demo MAIN LAGI waits for the game to
+  end), admin game catalog/icon/types, docs/campaigns.md.
+Verified: headless Chromium screenshots (widget + /play/demo, win and loss),
+no page errors; full unit suite 231 files / 2363 tests; tsc clean (server +
+admin); generated chatbot-plugin.js passes node --check.

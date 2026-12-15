@@ -8,7 +8,7 @@ import './report-tz';
 // DEFAULT_MARKET = the market this server answers chats for.
 // Campaign menu (owner 2026-12-03) — src/admin/campaigns-api.ts
 export type CampaignType = 'claim' | 'spin' | 'checkin' | 'quiz';
-export type GameStyle = 'wheel' | 'slot' | 'box' | 'scratch' | 'angpao' | 'circuit';
+export type GameStyle = 'wheel' | 'slot' | 'box' | 'scratch' | 'angpao' | 'circuit' | 'fishing';
 export type CircuitDifficulty = 'mudah' | 'sedang' | 'sulit';
 export interface SpinPrize { key: string; label: string; weight: number; stock: number | null; points: number; reward: 'voucher' | 'manual' | 'none' }
 export interface CheckinDay { day: number; label: string; points: number; reward: 'voucher' | 'manual' | 'none' }

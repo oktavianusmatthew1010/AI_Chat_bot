@@ -199,6 +199,15 @@ describe('mini game styles', () => {
     expect(validKeyword('JACKPOT')).toBe(false);
     for (const st of GAME_STYLES) expect(STYLE_OF_COMMAND[commandOf(STYLE_TRIGGER[st])!]).toBe(st);
   });
+  it('MANCING maps to the fishing style; bare FISHING / TEMBAK IKAN do not (casino fish games)', () => {
+    expect(STYLE_OF_COMMAND[commandOf('mancing')!]).toBe('fishing');
+    expect(STYLE_OF_COMMAND[commandOf('Lempar kail!')!]).toBe('fishing');
+    expect(STYLE_TRIGGER.fishing).toBe('MANCING');
+    expect(commandOf('fishing')).toBeNull();
+    expect(commandOf('tembak ikan')).toBeNull();
+    const r = validateConfig('spin', { game: 'fishing', prizes: [{ label: 'A', weight: 1 }, { label: 'B', weight: 1 }] });
+    expect(r.ok && r.config.game).toBe('fishing');
+  });
   it('style is validated and defaults to the wheel', () => {
     const prizes = [{ label: 'A', weight: 1 }, { label: 'B', weight: 1 }];
     const a = validateConfig('spin', { game: 'slot', prizes });
@@ -220,7 +229,7 @@ describe('mini game styles', () => {
   it('the widget renderer knows every style', async () => {
     const { readFileSync } = await import('node:fs');
     const js = readFileSync(new URL('../../src/campaigns/widget-games.client.js', import.meta.url), 'utf8');
-    for (const f of ['slotCard', 'boxCard', 'angpaoCard', 'scratchCard', 'spinWheelCard']) expect(js).toContain(`function ${f}(`);
+    for (const f of ['slotCard', 'boxCard', 'angpaoCard', 'scratchCard', 'spinWheelCard', 'fishingCard']) expect(js).toContain(`function ${f}(`);
     for (const st of ['slot', 'box', 'angpao', 'scratch']) expect(js).toContain(`st === '${st}'`);
   });
 });

@@ -61,18 +61,29 @@
     '.ai-cs-legend{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:9px}',
     '.ai-cs-legend span{display:inline-flex;align-items:center;gap:1px;font:700 10px system-ui;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:2px 8px 2px 5px}',
     '.ai-cs-legend img{width:13px;height:13px;display:block}.ai-cs-legend i{font-style:normal;margin-left:4px}',
-    // mystery box
-    '.ai-cs-boxes{display:flex;gap:10px;justify-content:center;margin:14px 0 4px;perspective:400px}',
-    '.ai-cs-mbox{position:relative;width:58px;height:54px;cursor:pointer;transition:transform .25s,opacity .4s}.ai-cs-mbox:hover{transform:translateY(-4px)}',
-    '.ai-cs-mbox .bd{position:absolute;left:4px;right:4px;bottom:0;height:38px;border-radius:4px;background:var(--c);box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}',
-    '.ai-cs-mbox .ld{position:absolute;left:0;right:0;top:6px;height:14px;border-radius:4px;background:var(--c);filter:brightness(1.15);box-shadow:0 2px 0 rgba(0,0,0,.2);transition:transform .6s cubic-bezier(.3,1.6,.5,1)}',
-    '.ai-cs-mbox .rb{position:absolute;left:50%;top:6px;bottom:0;width:9px;margin-left:-4.5px;background:#fde68a}',
-    '.ai-cs-mbox .bw{position:absolute;left:50%;top:-6px;margin-left:-11px;font-size:18px;line-height:1;transition:transform .6s}',
+    // mystery box (graphics 2026-12-15): SVG gift boxes on a lit stage
+    '.ai-cs-boxes{position:relative;display:flex;gap:7px;justify-content:center;align-items:flex-end;height:112px;margin:4px -12px 0;padding:0 12px 4px}',
+    '.ai-cs-boxes:before{content:"";position:absolute;left:8px;right:8px;bottom:0;height:46px;border-radius:50%;background:radial-gradient(closest-side,rgba(253,230,138,.38),rgba(253,230,138,0));pointer-events:none}',
+    '.ai-cs-boxes:after{content:"";position:absolute;left:50%;top:-40px;width:210px;height:150px;margin-left:-105px;background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,0));clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);pointer-events:none}',
+    '.ai-cs-mbox{position:relative;width:62px;height:84px;cursor:pointer;z-index:1;transition:transform .3s,opacity .4s,filter .4s;animation:aiCsIdle 2.6s ease-in-out infinite}',
+    '.ai-cs-mbox:nth-child(2){animation-delay:-.85s}.ai-cs-mbox:nth-child(3){animation-delay:-1.7s}',
+    '@keyframes aiCsIdle{0%,100%{transform:translateY(0)}45%{transform:translateY(-4px)}55%{transform:translateY(-4px) rotate(-2deg)}65%{transform:translateY(-3px) rotate(2deg)}}',
+    '.ai-cs-mbox:hover{animation:none;transform:translateY(-6px) scale(1.04)}',
+    '.ai-cs-mbox img{position:absolute;display:block;pointer-events:none;-webkit-user-drag:none;user-select:none}',
+    '.ai-cs-mbox .sh{position:absolute;left:6px;right:6px;bottom:0;height:9px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.5),rgba(0,0,0,0))}',
+    '.ai-cs-mbox .bd{left:0;bottom:4px;width:62px;height:50px;z-index:2}',
+    '.ai-cs-mbox .ld{left:-3px;bottom:44px;width:68px;height:30px;z-index:4;transform-origin:20% 90%;transition:transform .75s cubic-bezier(.25,1.6,.5,1)}',
+    '.ai-cs-mbox .ray{left:50%;bottom:22px;width:132px;height:132px;margin-left:-66px;z-index:1;opacity:0;transform:scale(.2);transition:opacity .4s,transform .6s cubic-bezier(.2,1.5,.4,1)}',
+    '.ai-cs-mbox .tw{position:absolute;width:10px;height:10px;z-index:5;opacity:0;pointer-events:none}',
     '.ai-cs-mbox.shake{animation:aiCsShake .5s ease-in-out 2}@keyframes aiCsShake{0%,100%{transform:rotate(0)}25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}',
-    '.ai-cs-mbox.open .ld{transform:translateY(-30px) rotate(-25deg)}.ai-cs-mbox.open .bw{transform:translateY(-34px) rotate(-25deg)}',
-    '.ai-cs-mbox.dim{opacity:.25;pointer-events:none}.ai-cs-boxes.done .ai-cs-mbox{pointer-events:none}',
-    '.ai-cs-pop{position:absolute;left:50%;bottom:30px;transform:translate(-50%,0) scale(.2);opacity:0;white-space:nowrap;font:800 11px system-ui;background:#fff;color:#1e1b4b;border-radius:999px;padding:3px 8px;box-shadow:0 0 14px #fde68a;transition:all .5s cubic-bezier(.2,1.6,.4,1) .25s;z-index:2}',
-    '.ai-cs-mbox.open .ai-cs-pop{transform:translate(-50%,-34px) scale(1);opacity:1}',
+    '.ai-cs-mbox.open{animation:none;z-index:3}.ai-cs-mbox.open .ld{transform:translate(-9px,-24px) rotate(-30deg)}',
+    '.ai-cs-mbox.open .bd{filter:drop-shadow(0 0 8px rgba(253,224,71,.85))}',
+    '.ai-cs-mbox.open .ray{opacity:1;transform:scale(1);animation:aiCsRays 6s linear infinite}@keyframes aiCsRays{from{transform:rotate(0)}to{transform:rotate(360deg)}}',
+    '.ai-cs-mbox.open .tw{animation:aiCsTwinkle 1.1s ease-in-out infinite}@keyframes aiCsTwinkle{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1) rotate(45deg)}}',
+    '.ai-cs-boxes.lose .ai-cs-mbox.open .ray{opacity:.35}',
+    '.ai-cs-mbox.dim{opacity:.3;filter:grayscale(.6);transform:scale(.88);animation:none;pointer-events:none}.ai-cs-boxes.done .ai-cs-mbox{pointer-events:none}',
+    '.ai-cs-pop{position:absolute;left:50%;top:4px;max-width:200px;overflow:hidden;text-overflow:ellipsis;transform:translate(-50%,24px) scale(.2);opacity:0;white-space:nowrap;font:800 11.5px system-ui;background:linear-gradient(180deg,#fff,#fef3c7);color:#7c2d12;border:1.5px solid #f59e0b;border-radius:999px;padding:3px 10px;box-shadow:0 0 16px rgba(253,230,138,.9);transition:all .55s cubic-bezier(.2,1.6,.4,1) .35s;z-index:6}',
+    '.ai-cs-boxes.reveal .ai-cs-pop{transform:translate(-50%,0) scale(1);opacity:1}',
     '.ai-cs-hint{text-align:center;font:600 11px system-ui;color:#c7d2fe;animation:aiCsBlink 1.2s ease-in-out infinite}@keyframes aiCsBlink{50%{opacity:.4}}',
     // angpao
     '.ai-cs-ang{position:relative;width:120px;height:150px;margin:8px auto 4px;cursor:pointer;perspective:500px}',
@@ -88,7 +99,43 @@
     '.ai-cs-circ div.p img{filter:drop-shadow(0 0 4px #fde047) brightness(1.12)}',
     '.ai-cs-circ.done{box-shadow:inset 0 0 0 2px #fde047,0 0 18px rgba(253,224,71,.55)}',
     '.ai-cs-circ-bar{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font:600 11px system-ui;color:#c7d2fe}',
-    '.ai-cs-circ-bar button{border:0;background:none;color:#fde68a;font:700 11px system-ui;cursor:pointer;padding:2px 0}'
+    '.ai-cs-circ-bar button{border:0;background:none;color:#fde68a;font:700 11px system-ui;cursor:pointer;padding:2px 0}',
+    // fishing (owner 2026-12-15): a sunset lake, all original SVG
+    '.ai-cs-fish{position:relative;width:212px;height:200px;margin:2px auto 0;border-radius:12px;overflow:hidden;box-shadow:inset 0 0 0 2px rgba(253,230,138,.55),0 4px 14px rgba(0,0,0,.35);background:#0c4a6e;cursor:pointer}',
+    '.ai-cs-fish img,.ai-cs-fish div{position:absolute;pointer-events:none;-webkit-user-drag:none;user-select:none}',
+    '.ai-cs-fish .bg{left:0;top:0;width:212px;height:200px}',
+    '.ai-cs-fish .wv{left:0;width:424px;height:22px;animation:aiCsWave 7s linear infinite}.ai-cs-fish .wv.b{top:76px;z-index:3}.ai-cs-fish .wv.f{top:83px;z-index:6;opacity:.6;animation-duration:4.5s;animation-direction:reverse}',
+    '@keyframes aiCsWave{from{transform:translateX(0)}to{transform:translateX(-212px)}}',
+    '.ai-cs-fish .sw{left:0;z-index:2;animation:aiCsSwimR 10s linear infinite}.ai-cs-fish .sw.l{animation-name:aiCsSwimL}.ai-cs-fish .sw.l img{transform:scaleX(-1)}',
+    '.ai-cs-fish .sw img{position:static;display:block;width:100%;height:100%}',
+    '@keyframes aiCsSwimR{0%{transform:translate(-50px,0)}25%{transform:translate(20px,-4px)}50%{transform:translate(91px,0)}75%{transform:translate(161px,4px)}100%{transform:translate(232px,0)}}',
+    '@keyframes aiCsSwimL{0%{transform:translate(232px,0)}25%{transform:translate(161px,3px)}50%{transform:translate(91px,0)}75%{transform:translate(20px,-3px)}100%{transform:translate(-50px,0)}}',
+    '.ai-cs-fish .bb{width:5px;height:5px;border-radius:50%;border:1px solid rgba(255,255,255,.65);background:rgba(255,255,255,.15);z-index:2;animation:aiCsBubble 4s ease-in infinite;opacity:0}',
+    '@keyframes aiCsBubble{0%{transform:translate(0,0);opacity:0}15%{opacity:.9}100%{transform:translate(6px,-96px);opacity:0}}',
+    '.ai-cs-fish .boat{left:0;top:6px;width:112px;height:100px;z-index:5;animation:aiCsRock 3.2s ease-in-out infinite;transform-origin:45px 80px}',
+    '@keyframes aiCsRock{0%,100%{transform:rotate(-1.5deg) translateY(0)}50%{transform:rotate(1.5deg) translateY(2px)}}',
+    '.ai-cs-fish .ln{height:1px;background:rgba(255,255,255,.85);transform-origin:0 50%;z-index:7;opacity:0;transition:opacity .2s}.ai-cs-fish .ln.on{opacity:1}',
+    '.ai-cs-fish .ln.u{background:rgba(255,255,255,.55);z-index:2}',
+    '.ai-cs-fish .bob{left:91px;top:18px;width:13px;height:20px;z-index:8;opacity:0}',
+    '.ai-cs-fish .bob.fly{opacity:1;animation:aiCsCast .75s cubic-bezier(.3,.1,.6,1) forwards}',
+    '@keyframes aiCsCast{0%{transform:translate(0,0) rotate(0)}45%{transform:translate(34px,-20px) rotate(200deg)}100%{transform:translate(57px,57px) rotate(360deg)}}',
+    '.ai-cs-fish .bob.in{opacity:1;left:148px;top:75px;animation:aiCsFloat 1.6s ease-in-out infinite}@keyframes aiCsFloat{50%{transform:translateY(2px) rotate(4deg)}}',
+    '.ai-cs-fish .bob.bite{animation:aiCsBite .32s ease-in-out infinite}@keyframes aiCsBite{0%,100%{transform:translateY(0)}50%{transform:translateY(7px) rotate(-10deg)}}',
+    '.ai-cs-fish .hk{left:149px;top:122px;width:11px;height:17px;z-index:2;opacity:0}.ai-cs-fish .hk.on{opacity:1}',
+    '.ai-cs-fish .rp{left:139px;top:80px;width:30px;height:8px;border:1.5px solid rgba(255,255,255,.75);border-radius:50%;z-index:4;opacity:0}',
+    '.ai-cs-fish .rp.on{animation:aiCsRipple 1.4s ease-out infinite}.ai-cs-fish .rp.on.b{animation-delay:.7s}@keyframes aiCsRipple{0%{transform:scale(.3);opacity:.9}100%{transform:scale(1.7);opacity:0}}',
+    '.ai-cs-fish .tg{left:230px;top:114px;width:44px;height:28px;z-index:2;transition:left 1.5s cubic-bezier(.3,.6,.4,1),opacity .2s}.ai-cs-fish .tg img{position:static;display:block;width:100%;height:100%;transform:scaleX(-1)}',
+    '.ai-cs-fish .tg.nib{animation:aiCsNib .32s ease-in-out infinite}@keyframes aiCsNib{50%{transform:translate(-3px,-2px) rotate(6deg)}}',
+    '.ai-cs-fish .ex{left:161px;top:48px;width:20px;height:20px;border-radius:50%;background:#facc15;color:#7c2d12;font:900 14px/20px system-ui;text-align:center;box-shadow:0 0 10px #facc15;z-index:9;transform:scale(0);transition:transform .25s cubic-bezier(.2,1.8,.4,1)}.ai-cs-fish .ex.on{transform:scale(1)}',
+    '.ai-cs-fish .ct{left:136px;top:112px;width:36px;height:52px;z-index:8;opacity:0;transition:left 1s cubic-bezier(.3,.7,.3,1),top 1s cubic-bezier(.3,.7,.3,1)}',
+    '.ai-cs-fish .ct.up{opacity:1;left:81px;top:32px}.ai-cs-fish .ct img{position:absolute;left:-12px;top:7px;width:60px;height:38px;transform:rotate(-90deg)}.ai-cs-fish .ct img.boot{left:-2px;top:0;width:40px;height:48px;transform:none}',
+    '.ai-cs-fish .ct.up img{animation:aiCsWiggle .5s ease-in-out infinite alternate}.ai-cs-fish .ct.up img.boot{animation:aiCsSway 1.4s ease-in-out infinite alternate;transform-origin:50% 0}',
+    '@keyframes aiCsWiggle{from{transform:rotate(-82deg)}to{transform:rotate(-98deg)}}@keyframes aiCsSway{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}',
+    '.ai-cs-fish .ry{left:33px;top:-8px;width:132px;height:132px;z-index:4;opacity:0;transition:opacity .5s}.ai-cs-fish.won .ry{opacity:1;animation:aiCsRays 6s linear infinite}',
+    '.ai-cs-fish .dp{left:152px;top:82px;width:5px;height:7px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#e0f2fe;z-index:9;opacity:0;transition:transform .7s cubic-bezier(.2,.8,.4,1),opacity .7s ease-in}',
+    '.ai-cs-fish .tag{left:50%;top:150px;max-width:196px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transform:translate(-50%,20px) scale(.2);opacity:0;font:800 12px system-ui;background:linear-gradient(180deg,#fff,#fef3c7);color:#7c2d12;border:1.5px solid #f59e0b;border-radius:999px;padding:4px 11px;box-shadow:0 0 16px rgba(253,230,138,.9);z-index:10;transition:all .55s cubic-bezier(.2,1.6,.4,1)}',
+    '.ai-cs-fish .tag.on{transform:translate(-50%,0) scale(1);opacity:1}',
+    '.ai-cs-game-btn.pull{background:#ef4444;color:#fff;animation:aiCsPull .5s ease-in-out infinite alternate}@keyframes aiCsPull{to{transform:scale(1.1);box-shadow:0 0 14px #f87171}}'
   ].join('');
   document.head.appendChild(gameCss);
 
@@ -312,35 +359,88 @@
   }
 
   // Mystery box: the customer picks one of three boxes; it shakes and opens.
+  // Mystery box (graphics owner 2026-12-15): original SVG gift boxes — the
+  // body and lid are separate images so the lid can fly off. Colours only in
+  // the SVG; the prize label is a textContent pill.
+  var BOX_STYLES = [
+    ['#fca5a5', '#dc2626', '#7f1d1d', '#fde68a', '#d97706'],
+    ['#6ee7b7', '#059669', '#064e3b', '#fde68a', '#d97706'],
+    ['#c4b5fd', '#7c3aed', '#3b0764', '#fbcfe8', '#db2777']
+  ];
+  var boxArt = {};
+  function boxBody(k) {
+    var c = BOX_STYLES[k];
+    return svgUri('0 0 62 50',
+      '<defs><linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c[0] + '"/><stop offset=".25" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[2] + '"/></linearGradient>'
+      + '<linearGradient id="r" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="' + c[4] + '"/><stop offset=".45" stop-color="' + c[3] + '"/><stop offset="1" stop-color="' + c[4] + '"/></linearGradient>'
+      + '<pattern id="d" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.3" fill="#fff" fill-opacity=".28"/><path d="M7.5 5.5l.8 1.6 1.7.3-1.3 1.1.4 1.7-1.6-.9-1.6.9.4-1.7-1.3-1.1 1.7-.3z" fill="#fff" fill-opacity=".22"/></pattern></defs>'
+      + '<rect x="1" y="1" width="60" height="48" rx="3.5" fill="url(#p)" stroke="' + c[2] + '" stroke-width="1.5"/>'
+      + '<rect x="1" y="1" width="60" height="48" rx="3.5" fill="url(#d)"/>'
+      + '<rect x="44" y="1.8" width="16.2" height="46.4" rx="2.5" fill="#000" fill-opacity=".16"/>'
+      + '<rect x="24.5" y="1" width="13" height="48" fill="url(#r)" stroke="' + c[4] + '" stroke-width=".8"/>'
+      + '<rect x="1.8" y="1.8" width="58.4" height="5" fill="#000" fill-opacity=".25"/>'
+      + '<path d="M5 10v30" stroke="#fff" stroke-opacity=".35" stroke-width="2.4" stroke-linecap="round"/>');
+  }
+  function boxLid(k) {
+    var c = BOX_STYLES[k];
+    return svgUri('0 0 68 30',
+      '<defs><linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c[0] + '"/><stop offset=".6" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[2] + '"/></linearGradient>'
+      + '<linearGradient id="r" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="' + c[4] + '"/><stop offset=".45" stop-color="' + c[3] + '"/><stop offset="1" stop-color="' + c[4] + '"/></linearGradient>'
+      + '<radialGradient id="b" cx=".35" cy=".35"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".35" stop-color="' + c[3] + '"/><stop offset="1" stop-color="' + c[4] + '"/></radialGradient></defs>'
+      + '<rect x="1" y="14" width="66" height="15" rx="3" fill="url(#p)" stroke="' + c[2] + '" stroke-width="1.5"/>'
+      + '<rect x="2" y="15" width="64" height="3.5" rx="1.5" fill="#fff" fill-opacity=".3"/>'
+      + '<rect x="27.5" y="14" width="13" height="15" fill="url(#r)" stroke="' + c[4] + '" stroke-width=".8"/>'
+      + '<path d="M34 14C24 2 12 4 15 10.5 17 14.5 27 15 34 14z" fill="url(#b)" stroke="' + c[4] + '" stroke-width="1.1"/>'
+      + '<path d="M34 14C44 2 56 4 53 10.5 51 14.5 41 15 34 14z" fill="url(#b)" stroke="' + c[4] + '" stroke-width="1.1"/>'
+      + '<path d="M31 15 26 24M37 15 42 24" stroke="' + c[4] + '" stroke-width="3.2" stroke-linecap="round"/>'
+      + '<ellipse cx="34" cy="13.5" rx="4.6" ry="3.8" fill="url(#b)" stroke="' + c[4] + '" stroke-width="1.1"/>');
+  }
+  // A sunburst (shared by the box reveal and the fishing catch).
+  var RAYS_URI = null;
+  function raysUri() {
+    if (RAYS_URI) return RAYS_URI;
+    var body = '<defs><radialGradient id="g"><stop offset="0" stop-color="#fffbeb" stop-opacity=".95"/><stop offset=".45" stop-color="#fde047" stop-opacity=".55"/><stop offset="1" stop-color="#fde047" stop-opacity="0"/></radialGradient></defs>';
+    for (var i = 0; i < 12; i++) body += '<path d="M0 0L' + wheelPt(i * 30 - 6, 66) + 'L' + wheelPt(i * 30 + 6, 66) + 'Z" fill="url(#g)"/>';
+    return (RAYS_URI = svgUri('-66 -66 132 132', body + '<circle r="22" fill="url(#g)"/>'));
+  }
+  var TWINKLE_URI = svgUri('-5 -5 10 10', '<path d="M0-5C.4-1 1-.4 5 0 1 .4.4 1 0 5-.4 1-1 .4-5 0-1-.4-.4-1 0-5z" fill="#fef9c3"/>');
   function boxCard(g, done) {
     var card = gameCard('🎁 ' + g.title);
     var segs = g.segments || []; var win = Math.max(0, Number(g.win) || 0); var label = segs[win] || '🎁';
     var hint = gEl('div', 'ai-cs-hint', 'Pilih satu kotak!'); card.appendChild(hint);
-    var row = gEl('div', 'ai-cs-boxes'); var colors = ['#ef4444', '#10b981', '#6366f1'];
+    var row = gEl('div', 'ai-cs-boxes');
     var opened = false, boxes = [];
     function open(bx) {
       if (opened) return; opened = true; row.classList.add('done'); hint.textContent = '…';
       boxes.forEach(function (o) { if (o !== bx) o.classList.add('dim'); });
       bx.classList.add('shake');
       setTimeout(function () {
-        bx.classList.remove('shake'); bx.classList.add('open'); hint.textContent = '';
+        bx.classList.remove('shake'); bx.classList.add('open'); if (!g.won) row.classList.add('lose'); row.classList.add('reveal'); hint.textContent = '\u00a0'; // keeps the card from jumping
         res.textContent = g.won ? '🎉 ' + label : '🍀 ' + label; res.classList.add('show');
         if (g.won) confetti(card);
         setTimeout(function () { if (done) done(); scrollLog(); }, 900);
       }, 1000);
     }
     for (var i = 0; i < 3; i++) {
-      var bx = gEl('div', 'ai-cs-mbox'); bx.style.setProperty('--c', colors[i]);
-      bx.appendChild(gEl('div', 'bd')); bx.appendChild(gEl('div', 'rb')); bx.appendChild(gEl('div', 'ld')); bx.appendChild(gEl('div', 'bw', '🎀'));
-      bx.appendChild(gEl('div', 'ai-cs-pop', String(label).slice(0, 22)));
+      if (!boxArt[i]) boxArt[i] = [boxBody(i), boxLid(i)];
+      var bx = gEl('div', 'ai-cs-mbox');
+      bx.appendChild(svgImg('ray', raysUri()));
+      bx.appendChild(gEl('div', 'sh'));
+      bx.appendChild(svgImg('bd', boxArt[i][0]));
+      bx.appendChild(svgImg('ld', boxArt[i][1]));
+      [[4, 30, 0], [48, 22, .35], [26, 2, .7]].forEach(function (t) {
+        var tw = svgImg('tw', TWINKLE_URI); tw.style.left = t[0] + 'px'; tw.style.top = t[1] + 'px'; tw.style.animationDelay = t[2] + 's'; bx.appendChild(tw);
+      });
       (function (b) { b.onclick = function () { open(b); }; })(bx);
       boxes.push(bx); row.appendChild(bx);
     }
+    row.appendChild(gEl('div', 'ai-cs-pop', String(label).slice(0, 26)));
     card.appendChild(row);
     var res = gEl('div', 'ai-cs-game-res', ''); card.appendChild(res);
     add('bot', null, null, null, card); scrollLog();
     setTimeout(function () { open(boxes[1]); }, 30000); // nobody tapped: open the middle one
   }
+
 
   // Angpao (red packet): tap → it shakes, the flap opens, the note slides out.
   function angpaoCard(g, done) {
@@ -544,6 +644,170 @@
     paint();
   }
 
+  // ── Fishing (owner 2026-12-15: "game baru untuk fishing, asset yang bagus,
+  // jgn kelihatan murahan"). Cast → a fish bites → pull: a golden fish when
+  // the SERVER drew a win, an old boot when it drew a loss. Timing does not
+  // change the result (it was drawn before the card). All art is original SVG
+  // built here from colours and numbers; the prize label is a textContent tag.
+  // Auto-play: casts by itself after 30 s, pulls 4 s after the bite.
+  var FISH_KINDS = [
+    ['#fed7aa', '#f97316', '#9a3412', '#fff7ed', 1],
+    ['#bae6fd', '#2563eb', '#1e3a8a', '#fde047', 0],
+    ['#f5d0fe', '#a855f7', '#581c87', '#f0abfc', 0]
+  ];
+  function fishArt(c, gold) {
+    var stripes = c[4] ? '<path d="M30 6.5Q26 20 30 33.5" stroke="#1c1917" stroke-width="5.6" fill="none"/><path d="M30 6.5Q26 20 30 33.5" stroke="' + c[3] + '" stroke-width="3.6" fill="none"/>'
+      + '<path d="M45 7Q42 20 45 33" stroke="#1c1917" stroke-width="5" fill="none"/><path d="M45 7Q42 20 45 33" stroke="' + c[3] + '" stroke-width="3" fill="none"/>' : '';
+    var scales = gold ? '<g fill="none" stroke="#b45309" stroke-opacity=".45" stroke-width=".9"><path d="M24 15a4 4 0 0 1 0 8M31 11a4 4 0 0 1 0 8M31 21a4 4 0 0 1 0 8M38 15a4 4 0 0 1 0 8M38 25a4 4 0 0 1 0 6M45 11a4 4 0 0 1 0 8M45 21a4 4 0 0 1 0 8"/></g>' : '';
+    return svgUri('0 0 64 40',
+      '<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c[2] + '"/><stop offset=".35" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[0] + '"/></linearGradient>'
+      + '<linearGradient id="f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[2] + '"/></linearGradient>'
+      + '<clipPath id="k"><path d="M12 20Q22 4 42 6 58 9 62 20 58 31 42 34 22 36 12 20z"/></clipPath></defs>'
+      + '<path d="M15 20 2 7Q7 20 2 33z" fill="url(#f)" stroke="' + c[2] + '" stroke-width="1" stroke-linejoin="round"/>'
+      + '<path d="M26 8Q34-1 47 7" fill="url(#f)" stroke="' + c[2] + '" stroke-width="1"/>'
+      + '<path d="M30 32Q36 39 42 33" fill="url(#f)" stroke="' + c[2] + '" stroke-width="1"/>'
+      + '<path d="M12 20Q22 4 42 6 58 9 62 20 58 31 42 34 22 36 12 20z" fill="url(#b)" stroke="' + c[2] + '" stroke-width="1.2"/>'
+      + '<g clip-path="url(#k)">' + stripes + scales + '<ellipse cx="38" cy="11" rx="18" ry="3.2" fill="#fff" fill-opacity=".35"/></g>'
+      + '<path d="M49 12Q45 20 49 28" stroke="' + c[2] + '" stroke-opacity=".6" stroke-width="1.2" fill="none"/>'
+      + '<path d="M36 22Q32 29 41 27z" fill="' + c[3] + '" fill-opacity=".85" stroke="' + c[2] + '" stroke-width=".8"/>'
+      + '<circle cx="54" cy="16" r="3.4" fill="#fff" stroke="' + c[2] + '" stroke-width=".8"/><circle cx="54.8" cy="16.3" r="1.9" fill="#0f172a"/><circle cx="55.4" cy="15.5" r=".7" fill="#fff"/>'
+      + '<path d="M60 22.5Q58 23.6 56.5 22.8" stroke="' + c[2] + '" stroke-width="1" fill="none" stroke-linecap="round"/>'
+      + (gold ? '<path d="M8 4l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9z" fill="#fef9c3"/><path d="M58 30l.7 1.5 1.5.7-1.5.7-.7 1.5-.7-1.5-1.5-.7 1.5-.7z" fill="#fef9c3"/>' : ''));
+  }
+  var fishArtCache = {};
+  function fishUri(k) { if (!fishArtCache[k]) fishArtCache[k] = k === 'gold' ? fishArt(['#fef9c3', '#facc15', '#a16207', '#fde68a', 0], true) : fishArt(FISH_KINDS[k], false); return fishArtCache[k]; }
+  var FISH_BG = svgUri('0 0 212 200',
+    '<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset=".4" stop-color="#6d28d9"/><stop offset=".75" stop-color="#ec4899"/><stop offset="1" stop-color="#fdba74"/></linearGradient>'
+    + '<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset=".3" stop-color="#0284c7"/><stop offset=".7" stop-color="#075985"/><stop offset="1" stop-color="#082f49"/></linearGradient>'
+    + '<radialGradient id="u"><stop offset="0" stop-color="#fef3c7"/><stop offset=".55" stop-color="#fdba74"/><stop offset="1" stop-color="#fb923c" stop-opacity="0"/></radialGradient>'
+    + '<linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6b27a"/><stop offset="1" stop-color="#78502a"/></linearGradient>'
+    + '<linearGradient id="l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>'
+    + '<rect width="212" height="86" fill="url(#s)"/>'
+    + '<g fill="#fff"><circle cx="20" cy="10" r=".9"/><circle cx="64" cy="6" r=".7"/><circle cx="118" cy="14" r="1"/><circle cx="196" cy="8" r=".8"/><circle cx="160" cy="20" r=".6"/><circle cx="88" cy="24" r=".6"/></g>'
+    + '<circle cx="152" cy="74" r="34" fill="url(#u)" opacity=".6"/><circle cx="152" cy="74" r="15" fill="url(#u)"/>'
+    + '<g fill="#fbcfe8" fill-opacity=".75"><ellipse cx="44" cy="30" rx="16" ry="4"/><ellipse cx="54" cy="26.5" rx="9" ry="4.5"/><ellipse cx="176" cy="40" rx="14" ry="3.5"/><ellipse cx="183" cy="37" rx="7" ry="3.5"/></g>'
+    + '<path d="M0 86V60L20 50l22 14 26-20 28 22 22-8 18 12 22-10 26 14 28-16v28z" fill="#4c1d95" fill-opacity=".85"/>'
+    + '<path d="M0 86V72l30-8 26 10 34-6 30 10 30-8 28 6 34-8v18z" fill="#2e1065"/>'
+    + '<rect y="84" width="212" height="116" fill="url(#w)"/>'
+    + '<g stroke="#fde68a" stroke-linecap="round" stroke-opacity=".75"><path d="M140 90h24" stroke-width="2"/><path d="M144 95h16" stroke-width="1.6"/><path d="M147 100h10" stroke-width="1.3"/><path d="M149 105h6" stroke-width="1"/></g>'
+    + '<path d="M70 86h22l-30 110H30zM150 86h14l10 110h-32zM190 86h12l-2 110h-26z" fill="url(#l)"/>'
+    + '<path d="M0 182Q40 172 92 179T212 174V200H0z" fill="url(#d)"/>'
+    + '<g fill="#334155"><ellipse cx="46" cy="186" rx="10" ry="6"/><ellipse cx="58" cy="189" rx="6" ry="4" fill="#475569"/><ellipse cx="190" cy="184" rx="8" ry="5"/></g>'
+    + '<g fill="none" stroke-linecap="round"><path d="M12 196Q5 180 13 166T10 140" stroke="#047857" stroke-width="4"/><path d="M20 196Q27 182 19 170T23 150" stroke="#10b981" stroke-width="3.5"/><path d="M200 196Q193 184 201 172T197 152" stroke="#059669" stroke-width="4"/>'
+    + '<path d="M172 194V178M172 184l-6-8M172 182l6-9M166 176l-3-5M178 173l2-6" stroke="#f472b6" stroke-width="3"/></g>'
+    + '<g transform="translate(108 170)"><rect width="22" height="14" rx="2" fill="#92400e" stroke="#451a03" stroke-width="1"/><path d="M0 5h22" stroke="#451a03"/><path d="M1 5Q11-4 21 5" fill="#b45309" stroke="#451a03" stroke-width="1"/>'
+    + '<path d="M5 0v14M17 0v14" stroke="#facc15" stroke-width="1.6"/><rect x="9" y="5" width="4" height="4" rx=".8" fill="#fde047"/><circle cx="20" cy="-2" r="1.2" fill="#fef9c3"/></g>');
+  var FISH_WAVE = (function () {
+    var d = 'M0 6'; for (var x = 0; x < 424; x += 26.5) d += 'q6.6-5 13.25 0t13.25 0';
+    return svgUri('0 0 424 22', '<path d="' + d + 'V22H0z" fill="#38bdf8" fill-opacity=".55"/><path d="' + d + '" fill="none" stroke="#e0f2fe" stroke-width="1.4" stroke-opacity=".85"/>');
+  })();
+  var FISH_BOAT = svgUri('0 0 112 100',
+    '<defs><linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c2410c"/><stop offset=".5" stop-color="#9a3412"/><stop offset="1" stop-color="#431407"/></linearGradient>'
+    + '<linearGradient id="r" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#78350f"/><stop offset="1" stop-color="#1c1917"/></linearGradient></defs>'
+    + '<path d="M64 74Q78 46 98 16" stroke="url(#r)" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
+    + '<path d="M64 74Q78 46 98 16" stroke="#fde68a" stroke-opacity=".35" stroke-width=".8" fill="none"/>'
+    + '<g fill="none" stroke="#d1d5db" stroke-width="1"><circle cx="76" cy="51" r="1.6"/><circle cx="87" cy="33" r="1.4"/></g>'
+    + '<path d="M58 84 65 70" stroke="#7c2d12" stroke-width="5" stroke-linecap="round"/>'
+    + '<circle cx="66" cy="68" r="4.2" fill="#9ca3af" stroke="#374151" stroke-width="1"/><circle cx="66" cy="68" r="1.5" fill="#374151"/>'
+    + '<path d="M22 50v26" stroke="#78350f" stroke-width="2.4"/><path d="M23 50q8 3 14 0-6 5-14 6z" fill="#facc15" stroke="#a16207" stroke-width=".8"/>'
+    + '<rect x="12" y="62" width="7" height="9" rx="1.5" fill="#1f2937"/><rect x="13.5" y="64" width="4" height="5" rx="1" fill="#fde047"/><path d="M15.5 62v-3" stroke="#1f2937" stroke-width="1.2"/>'
+    + '<path d="M4 72H92Q88 90 72 96H24Q10 92 4 72z" fill="url(#h)" stroke="#431407" stroke-width="1.4"/>'
+    + '<path d="M6 79H90M10 86H86" stroke="#431407" stroke-opacity=".5" stroke-width="1"/>'
+    + '<rect x="2" y="69" width="92" height="5" rx="2.5" fill="#fbbf24" stroke="#92400e" stroke-width="1"/>'
+    + '<circle cx="30" cy="82" r="3.4" fill="#e0f2fe" stroke="#431407" stroke-width="1.2"/><circle cx="50" cy="82" r="3.4" fill="#e0f2fe" stroke="#431407" stroke-width="1.2"/>');
+  var FISH_BOB = svgUri('0 0 13 20', '<defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fca5a5"/><stop offset="1" stop-color="#b91c1c"/></linearGradient></defs>'
+    + '<path d="M6.5 0v5" stroke="#1f2937" stroke-width="1.2"/><path d="M1 12a5.5 7 0 0 1 11 0z" fill="url(#t)"/><path d="M1 12a5.5 7 0 0 0 11 0z" fill="#f8fafc"/>'
+    + '<path d="M1 12a5.5 7 0 0 1 11 0 5.5 7 0 0 1-11 0z" fill="none" stroke="#1f2937" stroke-width=".9"/><path d="M1 12h11" stroke="#1f2937" stroke-width="1"/><ellipse cx="4.3" cy="8.6" rx="1.3" ry="2" fill="#fff" fill-opacity=".7"/>');
+  var FISH_HOOK = svgUri('0 0 11 17', '<circle cx="5.5" cy="1.6" r="1.3" fill="none" stroke="#cbd5e1" stroke-width="1"/><path d="M5.5 3v8.5Q5.5 15.5 2.5 14.6 1 14 1.4 11.5" stroke="#e2e8f0" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M1.4 11.5 3 12.6" stroke="#e2e8f0" stroke-width="1.1"/>'
+    + '<path d="M5.5 9q3 1 1.5 3t1.6 3" stroke="#f9a8d4" stroke-width="2" fill="none" stroke-linecap="round"/>');
+  var FISH_BOOT = svgUri('0 0 40 48', '<defs><linearGradient id="o" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a16207"/><stop offset="1" stop-color="#422006"/></linearGradient></defs>'
+    + '<path d="M20 0v6" stroke="#e5e7eb" stroke-width=".8"/>'
+    + '<path d="M11 6h16l1 22q0 5 6 7 5 2 5 7v3H6l-1-6q0-6 4-9z" fill="url(#o)" stroke="#292524" stroke-width="1.3" stroke-linejoin="round"/>'
+    + '<path d="M5 43h34v4H5z" fill="#292524"/><path d="M12 14l12 3M12 19l12 3M12 24l12 3" stroke="#fde68a" stroke-width="1.1" stroke-opacity=".8"/>'
+    + '<rect x="27" y="36" width="6" height="4" rx="1" fill="#57534e" transform="rotate(-12 30 38)"/>'
+    + '<path d="M9 7q-6 10 2 16t-3 16" stroke="#16a34a" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M27 8q5 6 1 11" stroke="#22c55e" stroke-width="2" fill="none" stroke-linecap="round"/>'
+    + '<g fill="#bae6fd"><path d="M16 46q-1.4 2.2 0 3.2 1.4-1 0-3.2z"/><path d="M34 46q-1.2 2 0 2.8 1.2-.8 0-2.8z"/></g>');
+  function fishLine(el, x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1;
+    el.style.left = x1 + 'px'; el.style.top = y1 + 'px';
+    el.style.width = Math.sqrt(dx * dx + dy * dy).toFixed(1) + 'px';
+    el.style.transform = 'rotate(' + (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(1) + 'deg)';
+  }
+  function fishingCard(g, done) {
+    var card = gameCard('🎣 ' + g.title);
+    var segs = g.segments || []; var win = Math.max(0, Number(g.win) || 0); var label = segs[win] || '🎁';
+    var hint = gEl('div', 'ai-cs-hint', 'Lempar kail, tangkap hadiahmu!'); card.appendChild(hint);
+    var sc = gEl('div', 'ai-cs-fish');
+    sc.appendChild(svgImg('bg', FISH_BG));
+    var w1 = svgImg('wv b', FISH_WAVE); sc.appendChild(w1);
+    [[0, 104, 34, 21, 'r', 11, -2], [1, 136, 28, 18, 'l', 13, -7], [2, 158, 40, 25, 'r', 8.5, -5]].forEach(function (f) {
+      var sw = gEl('div', 'sw ' + f[4]); sw.style.top = f[1] + 'px'; sw.style.width = f[2] + 'px'; sw.style.height = f[3] + 'px';
+      sw.style.animationDuration = f[5] + 's'; sw.style.animationDelay = f[6] + 's'; sw.appendChild(svgImg(null, fishUri(f[0]))); sc.appendChild(sw);
+    });
+    [[30, 186, 0], [118, 178, -1.3], [196, 190, -2.6], [62, 192, -3.4]].forEach(function (b) {
+      var bb = gEl('div', 'bb'); bb.style.left = b[0] + 'px'; bb.style.top = b[1] + 'px'; bb.style.animationDelay = b[2] + 's'; sc.appendChild(bb);
+    });
+    var tg = gEl('div', 'tg'); tg.appendChild(svgImg(null, fishUri(0))); sc.appendChild(tg);
+    var hk = svgImg('hk', FISH_HOOK); sc.appendChild(hk);
+    var lnU = gEl('div', 'ln u'); sc.appendChild(lnU);
+    var ry = svgImg('ry', raysUri()); sc.appendChild(ry);
+    sc.appendChild(svgImg('boat', FISH_BOAT));
+    sc.appendChild(svgImg('wv f', FISH_WAVE));
+    var rp1 = gEl('div', 'rp'), rp2 = gEl('div', 'rp b'); sc.appendChild(rp1); sc.appendChild(rp2);
+    var ln = gEl('div', 'ln'); sc.appendChild(ln);
+    var bob = svgImg('bob', FISH_BOB); sc.appendChild(bob);
+    var ex = gEl('div', 'ex', '!'); sc.appendChild(ex);
+    var ct = gEl('div', 'ct'); ct.appendChild(g.won ? svgImg(null, fishUri('gold')) : svgImg('boot', FISH_BOOT)); sc.appendChild(ct);
+    var tag = gEl('div', 'tag', String(label).slice(0, 28)); sc.appendChild(tag);
+    card.appendChild(sc);
+    var btn = gEl('button', 'ai-cs-game-btn', '🎣 Lempar kail'); btn.type = 'button'; card.appendChild(btn);
+    var res = gEl('div', 'ai-cs-game-res', ''); card.appendChild(res);
+    add('bot', null, null, null, card); scrollLog();
+    var TIP = [97, 22]; // rod tip in scene px (the boat image sits at 0,6)
+    var phase = 'idle', pullT = null;
+    function cast() {
+      if (phase !== 'idle') return; phase = 'cast';
+      btn.disabled = true; btn.textContent = 'Menunggu ikan…'; hint.textContent = 'Sabar… ikannya mendekat';
+      bob.classList.add('fly');
+      setTimeout(function () {
+        bob.classList.remove('fly'); bob.classList.add('in');
+        fishLine(ln, TIP[0], TIP[1], 154, 76); ln.classList.add('on');
+        fishLine(lnU, 154.5, 93, 154.5, 124); lnU.classList.add('on'); hk.classList.add('on');
+        rp1.classList.add('on'); rp2.classList.add('on');
+        tg.style.left = '149px';
+      }, 750);
+      setTimeout(function () {
+        phase = 'bite'; tg.classList.add('nib'); bob.classList.add('bite'); ex.classList.add('on');
+        hint.textContent = 'Umpannya dimakan!';
+        btn.disabled = false; btn.textContent = 'TARIK!'; btn.classList.add('pull');
+        pullT = setTimeout(pull, 4000); // nobody tapped: pull by itself
+      }, 750 + 2600);
+    }
+    function pull() {
+      if (phase !== 'bite') return; phase = 'pull';
+      if (pullT) clearTimeout(pullT);
+      btn.style.display = 'none'; hint.textContent = ' ';
+      ex.classList.remove('on'); bob.style.opacity = '0'; lnU.classList.remove('on'); hk.classList.remove('on');
+      tg.style.opacity = '0'; rp1.classList.remove('on'); rp2.classList.remove('on');
+      for (var i = 0; i < 9; i++) {
+        var dp = gEl('div', 'dp'); sc.appendChild(dp);
+        (function (d, a) { setTimeout(function () { d.style.opacity = '1'; d.style.transform = 'translate(' + (Math.cos(a) * 26).toFixed(1) + 'px,' + (-14 - Math.abs(Math.sin(a)) * 22).toFixed(1) + 'px)'; }, 20); setTimeout(function () { d.style.opacity = '0'; }, 380); })(dp, Math.PI * (0.1 + i * 0.1));
+      }
+      ct.classList.add('up');
+      fishLine(ln, TIP[0], TIP[1], 154, 112);
+      setTimeout(function () { fishLine(ln, TIP[0], TIP[1], 99, 33); }, 1000);
+      setTimeout(function () {
+        if (g.won) { sc.classList.add('won'); confetti(card); }
+        tag.classList.add('on');
+        res.textContent = g.won ? '🎉 ' + label : '🍀 ' + label; res.classList.add('show');
+        setTimeout(function () { if (done) done(); scrollLog(); }, 900);
+      }, 1100);
+    }
+    btn.onclick = function () { if (phase === 'idle') cast(); else if (phase === 'bite') pull(); };
+    sc.onclick = btn.onclick;
+    setTimeout(cast, 30000); // nobody tapped: cast by itself
+  }
+
   function showGame(g, done) {
     try {
       if (g.kind === 'spin') {
@@ -551,6 +815,7 @@
         if (st === 'slot') return slotCard(g, done);
         if (st === 'box') return boxCard(g, done);
         if (st === 'angpao') return angpaoCard(g, done);
+        if (st === 'fishing') return fishingCard(g, done);
         if (st === 'circuit' && g.level) return circuitCard(g, done);
         if (st === 'scratch') {
           var lbl = (g.segments || [])[Math.max(0, Number(g.win) || 0)] || '🎁';

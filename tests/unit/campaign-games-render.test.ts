@@ -36,7 +36,7 @@ const segs = ['Voucher 50rb', '+20 poin', 'Free ongkir', 'Coba lagi'];
 describe('widget game renderer', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
-  for (const style of ['wheel', 'slot', 'box', 'scratch', 'angpao']) {
+  for (const style of ['wheel', 'slot', 'box', 'scratch', 'angpao', 'fishing']) {
     for (const [win, won] of [[0, true], [3, false]] as const) {
       it(`${style} — ${won ? 'win' : 'lose'}: finishes and shows the drawn prize`, () => {
         const { showGame, cards } = load();
@@ -46,6 +46,7 @@ describe('widget game renderer', () => {
         const card = cards[0]!;
         if (style === 'box') find(card, 'ai-cs-mbox')[2]!.click();
         if (style === 'angpao') find(card, 'ai-cs-ang')[0]!.click();
+        if (style === 'fishing') { find(card, 'ai-cs-game-btn')[0]!.click(); vi.advanceTimersByTime(3500); find(card, 'ai-cs-game-btn')[0]!.click(); }
         if (style === 'wheel') vi.advanceTimersByTime(400); // the wheel waits for transitionend or its fallback
         vi.advanceTimersByTime(8000);
         expect(done).toHaveBeenCalledTimes(1);
@@ -63,6 +64,24 @@ describe('widget game renderer', () => {
       for (const im of imgs) { expect(im.tag).toBe('img'); expect(im.src).toMatch(/^data:image\/svg\+xml/); expect(im.alt).toBeTruthy(); }
       expect(new Set(imgs.map((im) => im.alt)).size === 1).toBe(won);
     }
+  });
+  it('fishing: a tap before the bite is ignored; it pulls by itself 4 s after the bite', () => {
+    const { showGame, cards } = load();
+    const done = vi.fn();
+    showGame({ kind: 'spin', style: 'fishing', title: 'T', segments: segs, win: 2, won: true }, done);
+    const btn = find(cards[0]!, 'ai-cs-game-btn')[0]!;
+    btn.click(); vi.advanceTimersByTime(1000); btn.click(); // cast, then an early "pull": ignored
+    vi.advanceTimersByTime(2400); expect(btn.textContent).toBe('TARIK!');
+    vi.advanceTimersByTime(3900); expect(done).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(3000); expect(done).toHaveBeenCalledTimes(1);
+    expect(text(cards[0]!)).toContain(segs[2]!);
+  });
+  it('fishing: nobody taps at all — casts after 30 s and still finishes', () => {
+    const { showGame } = load();
+    const done = vi.fn();
+    showGame({ kind: 'spin', style: 'fishing', title: 'T', segments: segs, win: 3, won: false }, done);
+    vi.advanceTimersByTime(29_000); expect(done).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(12_000); expect(done).toHaveBeenCalledTimes(1);
   });
   it('box / angpao open by themselves when nobody taps', () => {
     for (const style of ['box', 'angpao']) {

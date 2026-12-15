@@ -16,8 +16,8 @@ export interface QuizQuestion { q: string; options: string[]; answer: number }
  * table (weights, stock, vouchers, limits, RG guard); the style only picks the
  * animation and the command word.
  */
-export type GameStyle = 'wheel' | 'slot' | 'box' | 'scratch' | 'angpao' | 'circuit';
-export const GAME_STYLES: GameStyle[] = ['wheel', 'slot', 'box', 'scratch', 'angpao', 'circuit'];
+export type GameStyle = 'wheel' | 'slot' | 'box' | 'scratch' | 'angpao' | 'circuit' | 'fishing';
+export const GAME_STYLES: GameStyle[] = ['wheel', 'slot', 'box', 'scratch', 'angpao', 'circuit', 'fishing'];
 export function styleOf(c: { type: string; config?: CampaignConfig | null }): GameStyle {
   const g = c.config?.game;
   return c.type === 'spin' && g && GAME_STYLES.includes(g) ? g : 'wheel';
@@ -35,10 +35,13 @@ export interface CampaignConfig {
 }
 
 // ── commands ─────────────────────────────────────────────────────────────────
-export type Command = 'spin' | 'slot' | 'box' | 'scratch' | 'angpao' | 'circuit' | 'checkin' | 'points' | 'quiz' | 'events' | 'stop' | 'resume';
+export type Command = 'spin' | 'slot' | 'box' | 'scratch' | 'angpao' | 'circuit' | 'fishing' | 'checkin' | 'points' | 'quiz' | 'events' | 'stop' | 'resume';
 // GUARD (rule 4c): no bare "SLOT" — on iGaming a member typing "slot" means
 // the slot games, not the mini-game. False trigger: none known. Bypass: a
-// campaign keyword.
+// campaign keyword. Same for fishing: no bare "FISHING" / "TEMBAK IKAN" —
+// those are the fish-shooting casino games. False trigger: a member typing
+// exactly "MANCING" about a fishing game — they get the campaign reply only
+// while a fishing campaign is active. Bypass: a campaign keyword.
 const COMMANDS: Record<Command, string[]> = {
   spin: ['SPIN', 'PUTAR', 'LUCKY SPIN', 'SPIN WHEEL', 'SPIN HADIAH', 'PUTAR RODA'],
   slot: ['JACKPOT', 'SLOT HADIAH', 'LUCKY SLOT', 'MAIN JACKPOT'],
@@ -46,6 +49,7 @@ const COMMANDS: Record<Command, string[]> = {
   scratch: ['GOSOK', 'GOSOK BERHADIAH', 'SCRATCH', 'KARTU GOSOK'],
   angpao: ['ANGPAO', 'ANGPAU', 'BUKA ANGPAO', 'AMPLOP', 'RED PACKET'],
   circuit: ['PUZZLE', 'PUZZLE BERHADIAH', 'NYALAKAN LAMPU', 'SIRKUIT', 'PUZZLE SIRKUIT', 'MAIN PUZZLE'],
+  fishing: ['MANCING', 'MANCING HADIAH', 'MAIN MANCING', 'PANCING HADIAH', 'LEMPAR KAIL', 'LUCKY FISHING'],
   checkin: ['CHECKIN', 'CHECK IN', 'CHECK-IN', 'ABSEN', 'ABSEN HARIAN', 'DAILY CHECKIN'],
   points: ['POIN', 'POINT', 'POINTS', 'POIN SAYA', 'CEK POIN', 'MY POINTS', 'LEVEL', 'LEVEL SAYA'],
   quiz: ['KUIS', 'QUIZ', 'MAIN KUIS', 'IKUT KUIS'],
@@ -55,9 +59,9 @@ const COMMANDS: Record<Command, string[]> = {
 };
 
 /** Mini-game command → its style ('spin' = the wheel). */
-export const STYLE_OF_COMMAND: Partial<Record<Command, GameStyle>> = { spin: 'wheel', slot: 'slot', box: 'box', scratch: 'scratch', angpao: 'angpao', circuit: 'circuit' };
+export const STYLE_OF_COMMAND: Partial<Record<Command, GameStyle>> = { spin: 'wheel', slot: 'slot', box: 'box', scratch: 'scratch', angpao: 'angpao', circuit: 'circuit', fishing: 'fishing' };
 /** The command word a customer types for a style (first word of its list). */
-export const STYLE_TRIGGER: Record<GameStyle, string> = { wheel: 'SPIN', slot: 'JACKPOT', box: 'KOTAK', scratch: 'GOSOK', angpao: 'ANGPAO', circuit: 'PUZZLE' };
+export const STYLE_TRIGGER: Record<GameStyle, string> = { wheel: 'SPIN', slot: 'JACKPOT', box: 'KOTAK', scratch: 'GOSOK', angpao: 'ANGPAO', circuit: 'PUZZLE', fishing: 'MANCING' };
 
 /**
  * The message as a command word: trimmed, upper-cased, inner spaces collapsed,

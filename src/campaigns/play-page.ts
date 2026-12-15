@@ -60,15 +60,15 @@ ${GAMES_JS}
     hn.textContent = info && info.back ? L('Atau tutup halaman ini.', 'Or just close this page.') : L('Tutup halaman ini untuk kembali ke chat.', 'Close this page to return to the chat.');
     hn.style.display = 'block';
   }
-  var ICON = { wheel: '🎡', slot: '🎰', box: '🎁', scratch: '🪙', angpao: '🧧', circuit: '💡' };
-  var VERB = { wheel: ['PUTAR', 'SPIN'], slot: ['TARIK JACKPOT', 'PULL'], box: ['BUKA KOTAK', 'OPEN A BOX'], scratch: ['AMBIL KARTU', 'GET A CARD'], angpao: ['AMBIL ANGPAO', 'GET A PACKET'], circuit: ['MAIN PUZZLE', 'PLAY'] };
+  var ICON = { wheel: '🎡', slot: '🎰', box: '🎁', scratch: '🪙', angpao: '🧧', circuit: '💡', fishing: '🎣' };
+  var VERB = { wheel: ['PUTAR', 'SPIN'], slot: ['TARIK JACKPOT', 'PULL'], box: ['BUKA KOTAK', 'OPEN A BOX'], scratch: ['AMBIL KARTU', 'GET A CARD'], angpao: ['AMBIL ANGPAO', 'GET A PACKET'], circuit: ['MAIN PUZZLE', 'PLAY'], fishing: ['MAIN MANCING', 'GO FISHING'] };
   function L(id, eng) { return en ? eng : id; }
   function plain(t) { return String(t || '').replace(/\\*\\*/g, ''); }
   function msg(t) { b.style.display = 'none'; n.textContent = t; backToChat(); }
-  function play(game, text) {
+  function play(game, text, after) {
     b.style.display = 'none';
     if (!game) { n.textContent = plain(text); backToChat(); return; } // refused (limit / RG): no animation
-    showGame(game, function () { n.textContent = plain(text) + (demo ? '' : '\\n\\n' + L('Hasil ini juga sudah dikirim ke chat kamu.', 'This result was also sent to your chat.')); backToChat(); });
+    showGame(game, function () { n.textContent = plain(text) + (demo ? '' : '\\n\\n' + L('Hasil ini juga sudah dikirim ke chat kamu.', 'This result was also sent to your chat.')); backToChat(); if (after) after(); });
   }
   // Puzzle Sirkuit: the puzzle IS the gate. It shows at once; only when every
   // bulb is lit does the page ask the server to draw (drawFn), then reveals.
@@ -106,8 +106,9 @@ ${GAMES_JS}
     }
     b.onclick = function () {
       var w = Math.floor(Math.random() * segs.length), won = w !== 3;
-      play({ kind: 'spin', style: st, title: 'Preview mini game', segments: segs, win: w, won: won }, won ? 'Anda mendapat ' + segs[w] + '!' : 'Belum beruntung kali ini.');
-      setTimeout(function () { b.style.display = ''; b.disabled = false; b.textContent = 'MAIN LAGI'; }, 6500);
+      // MAIN LAGI once the game is over (fishing waits for two taps)
+      play({ kind: 'spin', style: st, title: 'Preview mini game', segments: segs, win: w, won: won }, won ? 'Anda mendapat ' + segs[w] + '!' : 'Belum beruntung kali ini.',
+        function () { b.style.display = ''; b.disabled = false; b.textContent = 'MAIN LAGI'; });
     };
     if (q.get('auto') === '1') setTimeout(function () { b.onclick(); var t = log.querySelector('.ai-cs-mbox, .ai-cs-ang, .ai-cs-game-btn'); if (t) setTimeout(function () { t.click(); }, 600); }, 400);
     return;
