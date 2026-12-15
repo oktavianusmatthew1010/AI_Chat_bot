@@ -151,6 +151,11 @@ export class MockProvider implements LlmProvider {
         const translation = tl ? (mode === 'tl' ? null : `[EN] ${it.text}`) : (mode === 'en' ? null : `[TL] ${it.text}`);
         return { id: it.id, source: tl ? 'tl' : 'en', translation };
       }) };
+    } else if (opts.schemaName === 'ask_details') {
+      // Rung 2 (askForDetails). A message that names its subject ("bonus
+      // named NODEPOSIT30" in tests) has nothing missing; otherwise ask.
+      const missing = !/\bNODEPOSIT30\b/.test(opts.user);
+      data = { detailMissing: missing, question: missing ? 'Which promotion or game are you asking about?' : '' };
     } else if (opts.schemaName === 'handoff_summary') {
       data = {
         summary: 'Customer needs help; AI could not fully resolve and escalated.',
@@ -206,6 +211,9 @@ export class MockProvider implements LlmProvider {
     }
     // General-reply path (no SOP) → return {reply, needHuman}.
     if (/needHuman/.test(opts.system)) {
+      // "NOKB" in a test message = a question general knowledge can't answer
+      // honestly (tests/e2e/ask-details-specific.test.ts).
+      if (/\bNOKB\b/.test(opts.user)) return { text: JSON.stringify({ reply: '', needHuman: true }), usage: ZERO_USAGE, model: 'mock-reply' };
       return { text: JSON.stringify({ reply: 'Sige po! Maitutulong ko po kayo dyan. 🙂', needHuman: false }), usage: ZERO_USAGE, model: 'mock-reply' };
     }
     // If a de-escalation tone overlay is present, prepend an empathy phrase so

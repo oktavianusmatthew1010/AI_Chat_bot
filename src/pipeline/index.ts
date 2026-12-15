@@ -8487,13 +8487,14 @@ async function processInbound(ctx: {
     const rate = await getAutoSendRate(market);
     const ramped = passesRamp(rate, `${market}:${chatId}`);
     const asked = await getClarifyCount(conv.id);
-    if (asked === 0 && ramped) {
-      const q = await askForDetails(conv.id, englishText, lang, historyText);
+    const q = asked === 0 && ramped ? await askForDetails(conv.id, englishText, lang, historyText, market) : null;
+    if (q) {
       await setClarifyCount(conv.id, 1);
       await sendReply(conv.id, chatId, q, true, 0.85, inbound.text);
       await emitMetric('pipeline.ask_details', m.id, { intent: intent.intent });
       return;
     }
+    if (asked === 0 && ramped) await emitMetric('pipeline.ask_details_skipped', m.id, { intent: intent.intent, reason: decision.reason });
     await setClarifyCount(conv.id, 0);
     await handoff(conv.id, chatId, defaultGroup, decision.reason, m.id, decision.draft, lang);
     await emitMetric('pipeline.handed_off', m.id, { reason: decision.reason, intent: intent.intent, contextualized, ...(contextualized ? { retrievalQuery: retrievalQuery.slice(0, 200) } : {}) });
@@ -8541,8 +8542,15 @@ async function processInbound(ctx: {
       return;
     }
     if (asked === 0 && ramped) {
-      // Rung 2 — ask for more detail, once.
-      const q = await askForDetails(conv.id, englishText, lang, historyText);
+      // Rung 2 — ask for more detail, once. Nothing to ask (an already
+      // specific message, chat #4516) → a human, with the AI's attempt as a note.
+      const q = await askForDetails(conv.id, englishText, lang, historyText, market);
+      if (!q) {
+        await setClarifyCount(conv.id, 0);
+        await handoff(conv.id, chatId, defaultGroup, 'knowledge-gap-specific', m.id, gen.reply, lang);
+        await emitMetric('pipeline.ask_details_skipped', m.id, { intent: intent.intent, reason: 'knowledge-gap-specific' });
+        return;
+      }
       await setClarifyCount(conv.id, 1);
       await sendReply(conv.id, chatId, q, true, 0.85, inbound.text);
       await emitMetric('pipeline.ask_details', m.id, { intent: intent.intent });
@@ -12752,24 +12760,26 @@ Customer's latest message: their username is actually ${corrected}.`,
   }
 }
 
-async function askForDetails(convId: number, englishText: string, lang: string, history: string): Promise<string> {
+// Rung 2 of the answer ladder. Returns null when there is nothing to ask —
+// the message is already specific (stages/clarify.ts guard) or the model says
+// no detail is missing — and the caller then hands off instead (chat #4516).
+async function askForDetails(convId: number, englishText: string, lang: string, history: string, market: string): Promise<string | null> {
+  const { alreadySpecific, ASK_DETAILS_SYSTEM, ASK_DETAILS_SCHEMA } = await import('./stages/clarify.js');
+  const skipSpecific = (await getConfig<boolean>(market, 'ask_details_skip_specific')) !== false;
+  if (skipSpecific && alreadySpecific(englishText)) return null;
   let q = DEFAULT_ASK_EN;
   try {
-    const r = await llm().generate({
-      system:
-        'You are a friendly iGaming support agent who does not yet have enough information to answer. ' +
-        'In ONE short, warm sentence, ask the customer for the single specific detail that would let you help ' +
-        '(e.g. which promotion, which game, the exact error or screen they see). Do not over-apologize and do ' +
-        'not say you will transfer them. NEVER ask for a detail the customer already gave in the conversation ' +
-        '(e.g. the payment method they already named) — that makes them repeat themselves. If nothing is actually ' +
-        'missing and you simply do not have that specific information, say ONLY that you don\'t have that detail ' +
-        'on hand (state no reasons or facts about it) and ask whether they would like a teammate to confirm it. ' +
-        'Output in English only.',
-      user: `Conversation so far:\n${history}\n\nCustomer's latest message:\n${englishText}\n\nAsk one short clarifying question.`,
+    const r = await llm().classify<{ detailMissing?: boolean; question?: string }>({
+      system: ASK_DETAILS_SYSTEM,
+      user: `Conversation so far:\n${history}\n\nCustomer's latest message:\n${englishText}`,
+      schemaName: 'ask_details',
+      schema: ASK_DETAILS_SCHEMA,
+      maxTokens: 160,
     });
     try { await recordLlmCall({ conversationId: convId, stage: 'ask_details', model: r.model, usage: r.usage }); } catch { /* telemetry */ }
-    q = unwrapAccidentalJson(r.text?.trim() || DEFAULT_ASK_EN);
-  } catch { /* fall back to default */ }
+    if (skipSpecific && r.data?.detailMissing === false) return null;
+    q = unwrapAccidentalJson(String(r.data?.question ?? '').trim()) || DEFAULT_ASK_EN;
+  } catch { /* fall back to the default question */ }
   return renderInLang(convId, q, lang);
 }
 

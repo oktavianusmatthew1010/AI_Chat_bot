@@ -82,13 +82,17 @@ export async function splitIssues(conversationId: number, englishText: string, h
     ? `RECENT CONVERSATION:\n${historyText}\n\nMESSAGE TO SPLIT:\n${englishText}`
     : `MESSAGE TO SPLIT:\n${englishText}`;
   try {
-    const r = await llm().classify<{ issues: DetectedIssue[] }>({
+    // One retry on a malformed reply (chat #4516: gpt-4o-mini returned broken
+    // JSON for a 7-question message); a second failure still fails open.
+    const ask = () => llm().classify<{ issues: DetectedIssue[] }>({
       system: SYSTEM,
       user,
       schemaName: 'issue_split',
       schema: SCHEMA,
       cacheSystem: true,
+      maxTokens: 700,
     });
+    const r = await ask().catch(() => ask());
     await recordLlmCall({ conversationId, stage: 'issue_split', model: r.model, usage: r.usage });
     const issues = (r.data?.issues ?? [])
       .filter((i): i is DetectedIssue => !!i && typeof i.text === 'string' && i.text.trim().length > 0)

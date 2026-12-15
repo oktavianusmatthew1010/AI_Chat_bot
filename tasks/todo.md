@@ -3775,3 +3775,17 @@ untuk fishing, asset yang bagus jgn kelihatan murahan".
 Verified: headless Chromium screenshots (widget + /play/demo, win and loss),
 no page errors; full unit suite 231 files / 2363 tests; tsc clean (server +
 admin); generated chatbot-plugin.js passes node --check.
+
+## v1.46.7 — No "please specify" for an already specific question (chat #4516, 2026-12-15)
+Owner: "pelajari chat ini lalu perbaiki" (https://chatbot.optimark.ai/?chat=4516).
+Cause: RRFX1 has no knowledge chunks; seven numbered questions about "the $30
+No Deposit Bonus" → empty retrieval → general answer gave up → rung 2 asked
+"which bonus…?" — no handoff, auto-closed. Issue split had broken JSON (failed open).
+Fix: stages/clarify.ts `alreadySpecific` + askForDetails now JSON
+{detailMissing, question}; nothing to ask → handoff `knowledge-gap-specific`
+with the AI draft. Bypass config `ask_details_skip_specific` = false. issue_split
+retries once on bad JSON. Lesson L-271.
+Verified: unit 232 files / 2368 tests; e2e ask-details-specific 4/4; tsc clean;
+real gpt-4o-mini: vague "is the bonus still active?" still asks, the #4516
+sub-question → detailMissing=false.
+Follow-up for the owner: fill RRFX1's knowledge base.
