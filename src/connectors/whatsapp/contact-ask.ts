@@ -14,7 +14,9 @@
 //   missing ones. Bypass: wa_ask_contact=false.
 import { suggestFromTexts } from '../../admin/leads.js';
 
-export interface WaVisitor { name?: string; email?: string; accountNo?: string | null; contactAsked?: boolean; phone?: string }
+export interface WaVisitor { name?: string; email?: string; accountNo?: string | null; contactAsked?: boolean; phone?: string;
+  /** Filled once from the customer's previous chat, so a detail CS cleared here does not come back. */
+  carried?: boolean }
 
 const ACCOUNT_LABELED = /\b(?:no\.?\s*(?:akun|account|acc|rekening\s+trading)|nomor\s+akun|akun(?:\s+(?:mt5|mt4|trading|real|demo))?|account(?:\s+(?:no|number))?|login(?:\s+mt[45])?|id\s+akun)(?:\s+(?:saya|aku|ku|my))?\s*[:#.-]?\s*(\d{5,12})\b/i;
 const PHONE = /\b(?:no\.?\s*(?:hp|telepon|whatsapp|wa)|nomor\s+(?:hp|telepon|whatsapp|wa)|phone(?: number)?|mobile(?: number)?)\s*[:=]?\s*(\+?\d[\d ()-]{6,20}\d)/i;

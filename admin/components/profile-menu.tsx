@@ -21,7 +21,7 @@ export function ProfileMenu({ username, role, slim, onOpenView, onLoggedOut }: {
 
   const loadAgent = () => { if (isAgent) api.agentProfile().then((r) => r.ok && setAgent(r.agent)).catch(() => {}); };
   useEffect(loadAgent, [isAgent]);
-  useEffect(() => { if (open) { setErr(''); loadAgent(); } }, [open]);
+  useEffect(() => { if (open) { setErr(''); loadAgent(); } else { setPw(null); setPwMsg(null); } }, [open]);
   // Close on a click outside or Escape.
   useEffect(() => {
     if (!open) return;
@@ -48,6 +48,17 @@ export function ProfileMenu({ username, role, slim, onOpenView, onLoggedOut }: {
   const pickReason = (why: AgentStatusReason | 'off_duty') =>
     why === 'off_duty' ? setStatus({ status: 'off_duty' })
       : agent?.status === 'not_accepting' ? setStatus({ statusReason: why }) : setStatus({ status: 'not_accepting', statusReason: why });
+  const [pw, setPw] = useState<{ current: string; next: string; again: string } | null>(null);
+  const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const savePassword = async () => {
+    if (!pw) return;
+    if (pw.next !== pw.again) { setPwMsg({ ok: false, text: 'Password baru dan ulangannya tidak sama.' }); return; }
+    setBusy(true); setPwMsg(null);
+    const r = await api.changeOwnPassword(pw.current, pw.next).catch(() => ({ ok: false } as { ok: boolean; reason?: string }));
+    setBusy(false);
+    if (!r.ok) { setPwMsg({ ok: false, text: r.reason ?? 'Password gagal diubah.' }); return; }
+    setPw(null); setPwMsg({ ok: true, text: 'Password sudah diubah.' });
+  };
   const logout = async () => { setBusy(true); await api.logout().catch(() => {}); onLoggedOut(); };
 
   const avatar = (size: string) => agent?.avatarUrl
@@ -116,6 +127,23 @@ export function ProfileMenu({ username, role, slim, onOpenView, onLoggedOut }: {
             {isAgent
               ? <button role="menuitem" className={item} onClick={() => { setOpen(false); onOpenView('profile'); }}><span>My profile</span><span className="text-slate-400">👤</span></button>
               : <button role="menuitem" className={item} onClick={() => { setOpen(false); onOpenView('settings'); }}><span>Settings</span><span className="text-slate-400">⚙</span></button>}
+            {/* Every user can change their own password (JAVA QA ADM-013). */}
+            {!pw && <button role="menuitem" className={item} onClick={() => { setPwMsg(null); setPw({ current: '', next: '', again: '' }); }}><span>Ubah password</span><span className="text-slate-400">🔑</span></button>}
+            {pw && (
+              <form className="space-y-2 px-4 py-2.5" onSubmit={(e) => { e.preventDefault(); void savePassword(); }}>
+                {([['current', 'Password lama', 'current-password'], ['next', 'Password baru (min. 8 karakter)', 'new-password'], ['again', 'Ulangi password baru', 'new-password']] as const).map(([k, label, ac]) => (
+                  <label key={k} className="block text-[11px] text-slate-500">{label}
+                    <input type="password" required minLength={k === 'current' ? undefined : 8} autoComplete={ac} value={pw[k]} disabled={busy}
+                      onChange={(e) => setPw({ ...pw, [k]: e.target.value })} className="mt-0.5 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm text-slate-800" />
+                  </label>
+                ))}
+                <div className="flex gap-2">
+                  <button type="submit" disabled={busy} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Simpan</button>
+                  <button type="button" disabled={busy} className="text-xs text-slate-500 hover:underline" onClick={() => { setPw(null); setPwMsg(null); }}>Batal</button>
+                </div>
+              </form>
+            )}
+            {pwMsg && <div role="status" className={`px-4 pb-1 text-[11px] ${pwMsg.ok ? 'text-emerald-600' : 'text-red-600'}`}>{pwMsg.text}</div>}
           </div>
           <div className="pt-1">
             <button role="menuitem" disabled={busy} onClick={() => void logout()} className={`${item} text-red-600 hover:bg-red-50 disabled:opacity-50`}>

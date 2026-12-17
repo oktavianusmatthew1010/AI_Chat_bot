@@ -1661,6 +1661,44 @@ function MemberUsernameField({ convId, value, suggestion, canEdit, onSaved }: { 
   );
 }
 
+/** Name / Email / Account no. — read-only until "Edit" (JAVA QA ADMWA-026). */
+function VisitorDetails({ convId, visitor, canEdit, onSaved }: { convId: number; visitor: { name?: string; email?: string; accountNo?: string | null } | null; canEdit: boolean; onSaved: () => void }) {
+  const [form, setForm] = useState<{ name: string; email: string; accountNo: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const fields = [['name', 'Name'], ['email', 'Email'], ['accountNo', 'Account no.']] as const;
+  const save = async () => {
+    if (!form) return;
+    setBusy(true); setErr('');
+    const r = await api.setVisitorDetails(convId, form).catch(() => ({ ok: false, reason: 'network error' } as { ok: boolean; reason?: string }));
+    setBusy(false);
+    if (!r.ok) { setErr(r.reason || 'Could not save'); return; }
+    setForm(null); onSaved();
+  };
+  if (!form) return (
+    <>
+      {fields.map(([k, label]) => visitor?.[k] && <div key={k}><span className="text-slate-400">{label}:</span> <span className="select-all">{visitor[k]}</span></div>)}
+      {canEdit && <button type="button" className="text-[11px] text-indigo-600 hover:underline"
+        onClick={() => { setErr(''); setForm({ name: visitor?.name ?? '', email: visitor?.email ?? '', accountNo: visitor?.accountNo ?? '' }); }}>Edit name, email, account no.</button>}
+    </>
+  );
+  return (
+    <form className="space-y-1.5 rounded-lg border border-slate-200 p-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      {fields.map(([k, label]) => (
+        <label key={k} className="block text-[11px] text-slate-500">{label}
+          <input value={form[k]} disabled={busy} maxLength={120} onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+            className="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-800" />
+        </label>
+      ))}
+      {err && <div role="alert" className="text-[11px] text-red-600">{err}</div>}
+      <div className="flex gap-2">
+        <button type="submit" disabled={busy} className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-semibold text-white disabled:opacity-40">Save</button>
+        <button type="button" disabled={busy} onClick={() => setForm(null)} className="text-[11px] text-slate-500 hover:underline">Cancel</button>
+      </div>
+    </form>
+  );
+}
+
 function AgentProfileCard({ agentId, fallbackName, status }: { agentId: number | null; fallbackName: string | null; status?: string }) {
   const [a, setA] = useState<{ name: string; status: string; avatarUrl: string | null; groupName: string | null; openChats: number; maxConcurrentChats: number; login: string | null } | null>(null);
   useEffect(() => {
@@ -2027,6 +2065,8 @@ export function ConversationModal({ id, canEdit, onClose, hideContent = false, i
           <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
             {headerExtra}
             {claimError && <span className="text-xs text-red-600">{claimError}</span>}
+            {/* Why Auto-assign / Take over / Hand over did nothing (QA ADM-019): this text used to show only while supervising. */}
+            {noteErr && !conv?.supervising && <span role="alert" className="text-xs text-red-600">{noteErr}</span>}
             {conv && !conv.closed && conv.canHandOver && conv.assignedAgentId == null && (
               <button disabled={autoAssigning} onClick={() => void autoAssign()} title="Sistem memilih CS yang online & Accepting di tim brand ini"
                 className="rounded-lg border border-emerald-300 bg-white text-emerald-700 text-xs font-semibold px-3 py-1.5 hover:bg-emerald-50 disabled:opacity-40">
@@ -2290,9 +2330,7 @@ export function ConversationModal({ id, canEdit, onClose, hideContent = false, i
                 {conv.channel === 'line' && <LineOaLinkField convId={id} canEdit={canEdit} />}
                 {conv.phone && <div><span className="text-slate-400">Phone:</span> <span className="font-medium text-slate-800 select-all">{conv.phone}</span></div>}
                 {!conv.phone && conv.waId && <div title="WhatsApp hides this customer's number (privacy id)"><span className="text-slate-400">WhatsApp ID:</span> <span className="select-all">{conv.waId}</span></div>}
-                {conv.visitor?.name && <div><span className="text-slate-400">Name:</span> {conv.visitor.name}</div>}
-                {conv.visitor?.email && <div><span className="text-slate-400">Email:</span> <span className="select-all">{conv.visitor.email}</span></div>}
-                {conv.visitor?.accountNo && <div><span className="text-slate-400">Account no.:</span> <span className="select-all">{conv.visitor.accountNo}</span></div>}
+                <VisitorDetails key={id} convId={id} visitor={conv.visitor ?? null} canEdit={canEdit} onSaved={() => void load()} />
                 {conv.device && <div><span className="text-slate-400">Device:</span> {conv.device}</div>}
                 <div><span className="text-slate-400">Identity:</span> {conv.identityStatus ?? 'unknown'}</div>
                 <div><span className="text-slate-400">Status:</span> {conv.closed ? 'closed' : conv.aiPaused ? 'with a human (AI paused)' : 'AI handling'}</div>

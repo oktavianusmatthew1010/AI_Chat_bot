@@ -44,7 +44,10 @@ import { codaryTeamFor } from '../retrieval/codary-market.js';
 import { favouriteUserKey, listCodaryFavourites, setCodaryFavourite } from './codary-favourites.js';
 import { reportToday, setReportTz } from '../lib/report-tz.js';
 
-async function canTakeOverWithLiveSupport(market: string, conversationId: number): Promise<boolean> {
+// Live support off keeps AGENTS off an AI-handled chat; an owner / manager may
+// always step in (JAVA QA ADM-050: the manager's Take over button was gone).
+async function canTakeOverWithLiveSupport(market: string, conversationId: number, role?: string): Promise<boolean> {
+  if (role === 'owner' || role === 'manager') return true;
   if ((await getConfig<boolean>(market, 'live_support_enabled')) !== false) return true;
   const row = (await (await db()).query<{ allowed: boolean }>(
     `SELECT ai_paused OR EXISTS (SELECT 1 FROM handoff_audit h WHERE h.conversation_id = c.id AND h.risk_category IS NOT NULL) AS allowed
@@ -94,6 +97,22 @@ export function registerAdminApi(app: FastifyInstance): void {
     const acc = s.userId ? await accessForUser(s.userId) : null;
     const access = acc?.access ?? systemAccess(s.role ?? 'viewer');
     return { ok: true, user: s.user, role: s.role, roleName: acc?.roleName ?? s.role, menus: access.menus, actions: access.actions, agent, canReviewAi: canReviewAi(s.role, agent), markets: await allowedMarkets(s.userId, s.role), agentMarkets };
+  });
+
+  // Change your own password (JAVA QA ADM-013). The current password is
+  // required, so an unlocked screen alone is not enough. Never logged.
+  app.post<{ Body: { current?: string; next?: string } }>('/admin/api/me/password', async (req, reply) => {
+    const s = session(req);
+    if (!s.ok || !s.userId) return reply.code(401).send({ ok: false, reason: 'unauthorized' });
+    const { current, next } = req.body ?? {};
+    if (typeof current !== 'string' || typeof next !== 'string') return reply.code(400).send({ ok: false, reason: 'Isi password lama dan password baru.' });
+    if (next.length < 8 || Buffer.byteLength(next) > 72) return reply.code(400).send({ ok: false, reason: 'Password baru harus 8–72 karakter.' });
+    if (next === current) return reply.code(400).send({ ok: false, reason: 'Password baru harus berbeda dari password lama.' });
+    const { changeOwnPassword } = await import('./users.js');
+    const r = await changeOwnPassword(s.userId, current, next);
+    if (r !== 'ok') return reply.code(r === 'wrong-current' ? 400 : 404).send({ ok: false, reason: r === 'wrong-current' ? 'Password lama salah.' : 'User tidak ditemukan.' });
+    req.log.info({ user: s.user }, 'own password changed');
+    return { ok: true };
   });
 
   app.post('/admin/api/logout', async (req, reply) => {
@@ -658,7 +677,7 @@ export function registerAdminApi(app: FastifyInstance): void {
     const canSupervise = !detail.closed && detail.assignedAgentId != null && !isHandler
       && (s.role === 'owner' || s.role === 'manager' || (s.role === 'agent' && !!s.userId && await sup.agentMaySupervise(s.userId, req.params.market, convId)));
     // Also on a chat the AI is still handling (JavaFX QA ADM-033, 2026-12-08).
-    const canTakeOver = !detail.closed && !isHandler && await canTakeOverWithLiveSupport(req.params.market, convId)
+    const canTakeOver = !detail.closed && !isHandler && await canTakeOverWithLiveSupport(req.params.market, convId, s.role)
       && !!s.userId && await sup.mayTakeOver(s.role ?? '', s.userId, req.params.market, convId);
     const canHandOver = !detail.closed && !!s.userId && await mayHandOver(s.role ?? '', s.userId, convId);
     // Past chats (owner request 2026-10-07): an agent reviewing a teammate's
@@ -708,7 +727,7 @@ export function registerAdminApi(app: FastifyInstance): void {
   app.post<{ Params: { market: string; id: string }; Body: { force?: boolean } }>('/admin/api/markets/:market/conversation/:id/takeover', async (req, reply) => {
     const s = requireAuth(req, reply); if (!s || !s.userId) return;
     const convId = Number(req.params.id);
-    if (!(await canTakeOverWithLiveSupport(req.params.market, convId))) return reply.code(409).send({ ok: false, reason: 'Live support tidak aktif.' });
+    if (!(await canTakeOverWithLiveSupport(req.params.market, convId, s.role))) return reply.code(409).send({ ok: false, reason: 'Live support tidak aktif.' });
     const sup = await import('./supervise.js');
     if (!(await sup.mayTakeOver(s.role ?? '', s.userId, req.params.market, convId))) return reply.code(403).send({ ok: false, reason: 'You can only take over a chat you supervise or a teammate is handling.' });
     // force = the owner / manager bypass of the one-take-over-at-a-time guard (supervise.ts).
@@ -815,6 +834,25 @@ export function registerAdminApi(app: FastifyInstance): void {
     const { setMemberUsername } = await import('./contacts.js');
     if (!(await setMemberUsername(req.params.market, convId, u || null))) return reply.code(404).send({ ok: false, reason: 'not found' });
     return { ok: true, username: u || null };
+  });
+
+  // Name / Email / Account no. on a chat, corrected by CS (JAVA QA ADMWA-026). Same access as the username above.
+  app.put<{ Params: { market: string; id: string }; Body: { name?: string; email?: string; accountNo?: string } }>('/admin/api/markets/:market/conversation/:id/visitor', async (req, reply) => {
+    const s = requireAuth(req, reply); if (!s || !s.userId) return;
+    if (s.role === 'viewer') return reply.code(403).send({ ok: false, reason: 'forbidden' });
+    const convId = Number(req.params.id);
+    if (s.role === 'agent') {
+      const sup = await import('./supervise.js');
+      if (!(await agentOwnsConversation(s.userId, req.params.market, convId)) && !(await sup.isSupervising(convId, s.userId))) return reply.code(403).send({ ok: false, reason: 'not your chat' });
+    }
+    const str = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+    const d = { name: str(req.body?.name), email: str(req.body?.email), accountNo: str(req.body?.accountNo) };
+    if (d.name.length > 80) return reply.code(400).send({ ok: false, reason: 'Nama maksimal 80 karakter.' });
+    if (d.email && (d.email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email))) return reply.code(400).send({ ok: false, reason: 'Format email tidak valid.' });
+    if (d.accountNo && !/^[\w-]{3,30}$/.test(d.accountNo)) return reply.code(400).send({ ok: false, reason: 'No. akun hanya boleh huruf, angka, dan tanda hubung (3–30).' });
+    const { setVisitorDetails } = await import('./contacts.js');
+    if (!(await setVisitorDetails(req.params.market, convId, d))) return reply.code(404).send({ ok: false, reason: 'not found' });
+    return { ok: true };
   });
 
   // Leads (owner 2026-11-17, src/admin/leads.ts): any signed-in role creates

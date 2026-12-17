@@ -206,6 +206,8 @@ export const api = {
   reopenConversation: (id: number) => jsend<{ ok: boolean; reason?: string }>(`/admin/api/markets/${MARKET}/conversation/${id}/reopen`, 'POST', {}),
   archiveConversation: (id: number, archived: boolean) =>
     jsend<{ ok: boolean; reason?: string }>(`/admin/api/markets/${MARKET}/conversation/${id}/archive`, 'POST', { archived }),
+  setVisitorDetails: (id: number, d: { name: string; email: string; accountNo: string }) => jsend<{ ok: boolean; reason?: string }>(`/admin/api/markets/${MARKET}/conversation/${id}/visitor`, 'PUT', d),
+  changeOwnPassword: (current: string, next: string) => jsend<{ ok: boolean; reason?: string }>('/admin/api/me/password', 'POST', { current, next }),
   setMemberUsername: (id: number, username: string) => jsend<{ ok: boolean; reason?: string; username?: string | null }>(`/admin/api/markets/${MARKET}/conversation/${id}/member-username`, 'PUT', { username }),
   // Leads (owner 2026-11-17, src/admin/leads.ts).
   leads: (opts: { status?: string; q?: string; conversationId?: number } = {}) => {

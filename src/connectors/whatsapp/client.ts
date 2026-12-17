@@ -225,7 +225,7 @@ export class WahaClient implements LiveChatClient {
   }
   /** Creates (or updates + starts) the session with our signed webhook. */
   async startSession(webhookUrl: string, hmacKey: string): Promise<WahaSession> {
-    const config = { webhooks: [{ url: webhookUrl, events: ['message', 'session.status'], hmac: { key: hmacKey }, retries: { policy: 'constant', delaySeconds: 2, attempts: 3 } }] };
+    const config = { webhooks: [{ url: webhookUrl, events: ['message', 'message.any', 'session.status'], hmac: { key: hmacKey }, retries: { policy: 'constant', delaySeconds: 2, attempts: 3 } }] };
     const existing = await this.getSession();
     if (!existing) return this.call<WahaSession>('POST', '/api/sessions', { name: this.session, start: true, config }, 1);
     await this.call('PUT', `/api/sessions/${encodeURIComponent(this.session)}`, { name: this.session, config }, 1);

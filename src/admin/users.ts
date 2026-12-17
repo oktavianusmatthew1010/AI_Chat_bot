@@ -111,6 +111,15 @@ export async function updateUser(id: number, patch: { role?: Role; active?: bool
   }
 }
 
+/** A signed-in user changes their own password; the current one is checked first (JAVA QA ADM-013). */
+export async function changeOwnPassword(id: number, current: string, next: string): Promise<'ok' | 'wrong-current' | 'not-found'> {
+  const u = (await (await db()).query<{ password_hash: string }>('SELECT password_hash FROM admin_users WHERE id = $1 AND active', [id])).rows[0];
+  if (!u) return 'not-found';
+  if (!(await bcrypt.compare(current, u.password_hash))) return 'wrong-current';
+  await updateUser(id, { password: next });
+  return 'ok';
+}
+
 export async function deleteUser(id: number): Promise<void> {
   const conn = await db();
   (await import('./rbac.js')).clearAccessCache(id);

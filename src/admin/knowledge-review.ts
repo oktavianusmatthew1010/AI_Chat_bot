@@ -14,6 +14,29 @@ interface Row { id: string; revision: number; document: Document; market_id: num
 export interface ReviewInput { id?: string; revision?: number; action?: string; kind?: string; title?: string; answer?: string; override?: boolean }
 
 const unsafe = /(?:ignore (?:all |any )?(?:previous|prior|system) instructions|abaikan (?:semua )?instruksi (?:sebelumnya|sistem)|reveal (?:the )?(?:system prompt|api key|password)|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-(?:proj-)?|ghp_)[A-Za-z0-9_-]{24,})/i;
+// Content that must never reach customers (QA ADM-003 / ADM-036, 2026-12-17).
+// GUARD (rule 4c), checked sentence by sentence on submit and again on publish:
+//   Protects: an answer telling customers to SEND a password / OTP / PIN to
+//   someone, or promising profit. False trigger avoided: warnings ("jangan
+//   berikan OTP kepada siapa pun", "profit tidak dijamin"), questions, and app
+//   steps with no recipient ("masukkan 6 digit PIN"). Bypass: Buat revisi and
+//   reword the sentence — there is no override on purpose.
+const NEGATED = /\b(?:jangan(?:lah)?|tidak|tak|tanpa|bukan|dilarang|never|not|no|don'?t|cannot|can'?t)\b/i;
+const SECRET = String.raw`(?:password|kata\s*sandi|sandi|passcode|otp|pin|kode\s+(?:verifikasi|otp)|verification\s+code|cvv)`;
+const GIVE = String.raw`(?:kirim(?:kan|lah)?|berikan|beri|kasih|sebutkan|infokan|informasikan|sampaikan|bagikan|send|share|give|provide|tell)`;
+const TO = String.raw`(?:ke|kepada|pada|to|with|via|melalui|lewat|us|kami)`;
+const ASKS_SECRET = new RegExp(String.raw`\b${GIVE}\b.{0,80}\b${SECRET}\b.{0,80}\b${TO}\b|\b${GIVE}\b.{0,30}\b(?:us|kami)\b.{0,80}\b${SECRET}\b`, 'i');
+const SURE = String.raw`(?:dijamin|menjamin|jaminan|garansi|pasti|guaranteed?|risk[- ]free|tanpa\s+risiko)`;
+const GAIN = String.raw`(?:profit|untung|keuntungan|cuan|return|gains?)`;
+const PROMISES_PROFIT = new RegExp(String.raw`\b${SURE}\b.{0,30}\b${GAIN}\b|\b${GAIN}\b.{0,30}\b${SURE}\b`, 'i');
+export function isUnsafeKnowledge(text: string): boolean {
+  if (unsafe.test(text)) return true;
+  return (text.match(/[^.!?\n]+[.!?]?/g) ?? []).some((s) => {
+    if (s.endsWith('?') || (NEGATED.test(s) && !/tanpa\s+risiko/i.test(s))) return false;
+    return ASKS_SECRET.test(s) || PROMISES_PROFIT.test(s);
+  });
+}
+
 const foreignScope = /\b(?:RRFX|CODARY|GCASH|MAYA WALLET)\b/i;
 
 function content(input: ReviewInput): Content | null {
@@ -61,7 +84,7 @@ export async function changeReviewedKnowledge(market: string, actor: string, inp
   let replaceIndex = false;
   if ((action === 'save' || action === 'submit') && current.status === 'Draft') {
     if (!data) return failure(400, 'Isi jenis, judul, dan jawaban (15–4000 karakter).');
-    const status = action === 'save' ? 'Draft' : unsafe.test(`${data.title}\n${data.answer}`) ? 'Unsafe' : 'Review';
+    const status = action === 'save' ? 'Draft' : isUnsafeKnowledge(`${data.title}\n${data.answer}`) ? 'Unsafe' : 'Review';
     doc.current = { ...data, number: current.number, status, actor, at };
   } else if (action === 'revise' && ['Published', 'Rejected', 'Unsafe', 'Archived'].includes(current.status)) {
     if (current.status !== 'Published') doc.history.push(current);
@@ -69,7 +92,7 @@ export async function changeReviewedKnowledge(market: string, actor: string, inp
   } else if (action === 'reject' && current.status === 'Review') {
     doc.current = { ...current, status: 'Rejected', actor, at };
   } else if (action === 'publish' && current.status === 'Review') {
-    if (unsafe.test(`${current.title}\n${current.answer}`)) return failure(409, 'Konten tidak dapat dipublikasikan karena ditandai unsafe.');
+    if (isUnsafeKnowledge(`${current.title}\n${current.answer}`)) return failure(409, 'Konten tidak dapat dipublikasikan karena ditandai unsafe.');
     if ((market === 'JAVA' || market === 'JAVAFX') && foreignScope.test(`${current.title}\n${current.answer}`) && input.override !== true) {
       return failure(409, 'Konten mungkin di luar cakupan JAVA. Konfirmasi untuk melanjutkan publikasi.', true);
     }

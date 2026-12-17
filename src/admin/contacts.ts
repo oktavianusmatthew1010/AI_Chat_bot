@@ -24,6 +24,15 @@ export async function setMemberUsername(market: string, conversationId: number, 
   return (r.rowCount ?? 0) > 0;
 }
 
+/** Name / Email / Account no. corrected by CS on a chat (JAVA QA ADMWA-026); an empty value clears the field. */
+export async function setVisitorDetails(market: string, conversationId: number, d: { name: string; email: string; accountNo: string }): Promise<boolean> {
+  const r = await (await db()).query(
+    `UPDATE conversations c SET visitor_info = (COALESCE(c.visitor_info, '{}'::jsonb) - ARRAY['name','email','accountNo']) || $3::jsonb
+       FROM markets m WHERE c.id = $1 AND m.id = c.market_id AND m.code = $2`,
+    [conversationId, market.toUpperCase(), JSON.stringify(Object.fromEntries(Object.entries(d).filter(([, v]) => v)))]);
+  return (r.rowCount ?? 0) > 0;
+}
+
 export interface ContactRow { username: string; brands: string[]; chats: number; lastAt: string; lastConversationId: number; recorded: boolean }
 
 /** One row per member username (CS-recorded, else the one the customer stated). */

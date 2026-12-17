@@ -6,6 +6,8 @@ export interface WahaMessagePayload {
   timestamp?: number;
   from: string;
   fromMe?: boolean;
+  /** Who sent a fromMe message: 'api' = this platform, 'app' = the linked phone. */
+  source?: string;
   to?: string;
   body?: string | null;
   hasMedia?: boolean;

@@ -816,7 +816,26 @@ export function chatbotPluginJs(): string {
   // itself shows the link once.
   function linkify(el, text) {
     var s = String(text), i = 0;
-    function txt(t) { if (t) el.appendChild(document.createTextNode(t)); }
+    // A bare https://… is a link too: answers arrive as "Google Play: https://…"
+    // (JAVA QA CLI-005/030). Closing punctuation stays outside the link.
+    function txt(t) {
+      var re = /https?:[/][/][^ <>"']+/gi, m, at = 0;
+      t = String(t || '').split(String.fromCharCode(10));
+      for (var n = 0; n < t.length; n++) {
+        var line = (n ? String.fromCharCode(10) : '') + t[n];
+        re.lastIndex = 0; at = 0;
+        while ((m = re.exec(line))) {
+          var u = m[0].replace(/[.,;:!?)*]+$/, '');
+          if (m.index > at) el.appendChild(document.createTextNode(line.slice(at, m.index)));
+          var a = document.createElement('a');
+          a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = u;
+          a.style.color = 'inherit'; a.style.textDecoration = 'underline'; a.style.wordBreak = 'break-all';
+          el.appendChild(a);
+          at = m.index + u.length;
+        }
+        if (at < line.length) el.appendChild(document.createTextNode(line.slice(at)));
+      }
+    }
     while (i < s.length) {
       var a = s.indexOf('[', i); if (a < 0) break;
       var b = s.indexOf('](', a); if (b < 0) break;
@@ -1559,7 +1578,7 @@ ${GAMES_JS}
       } else {
         // A PDF-only turn: the AI stays silent (the file waits for a human
         // agent), so show no bot bubble rather than a bogus "(no reply)".
-        var showText = function () { if (r.reply || !sentPdf) add('bot', r.reply || '(no reply)', meta); };
+        var showText = function () { if (r.reply || (!sentPdf && !lockCompany)) add('bot', r.reply || '(no reply)', meta); };
         // Campaign game card: spin / scratch animate first and the result text
         // follows the reveal; check-in / quiz cards come after the text.
         if (r.game && (r.game.kind === 'spin' || r.game.kind === 'scratch')) showGame(r.game, showText);
@@ -2628,8 +2647,8 @@ export async function buildServer(): Promise<FastifyInstance> {
       return {
         ok: true,
         conversationId: r.conversationId,
-        reply: r.paused ? null : r.reply,
-        status: r.paused ? 'with_human_agent' : r.action === 'handoff' ? 'handed_off' : 'answered',
+        reply: r.paused ? null : r.reply || null,
+        status: r.withHuman ? 'with_human_agent' : r.action === 'handoff' ? 'handed_off' : 'answered',
         language: r.lang,
         quickReplies: r.quickReplies ?? [],
         images: (r.screenshots ?? []).map((x) => ({ caption: x.caption, dataUri: x.dataUri })),
@@ -3162,6 +3181,14 @@ export async function buildServer(): Promise<FastifyInstance> {
         }
         return reply.code(200).send({ ok: true });
       }
+      if (body.event === 'message.any') {
+        // Also repeats every customer message ('message' handles those): only a reply typed on the phone counts.
+        if (cfg.enabled && /^JAVA(?:FX)?$/.test(cfg.marketCode)) {
+          const { recordPhoneReply } = await import('./connectors/whatsapp/phone-reply.js');
+          if (await recordPhoneReply(body.payload as import('./connectors/whatsapp/types.js').WahaMessagePayload, cfg.marketId, id, cfg.legacy ? null : cfg.id)) req.log.info({ numberId: cfg.id }, 'whatsapp: CS replied from the phone; AI paused');
+        }
+        return reply.code(200).send({ ok: true });
+      }
       if (body.event !== 'message') return reply.code(200).send({ ok: true });
       if (!cfg.enabled) return reply.code(200).send({ ok: true, ignored: 'whatsapp off' });
       const pipelineMarket = instanceMarket();
@@ -3170,7 +3197,7 @@ export async function buildServer(): Promise<FastifyInstance> {
       )).rows[0]?.ok;
       if (!served) return reply.code(404).send({ ok: false, reason: 'market-not-served-here' });
       const company = (await normalizeCompanyDb(pipelineMarket, cfg.company)) ?? cfg.company;
-      const { normalizeWahaMessage, WA_MEDIA_PREFIX, MEDIA_UNAVAILABLE_TYPE, pickNumbered, numberedOptions } = await import('./connectors/whatsapp/normalize.js');
+      const { normalizeWahaMessage, WA_MEDIA_PREFIX, MEDIA_UNAVAILABLE_TYPE, pickNumbered, digitOptions } = await import('./connectors/whatsapp/normalize.js');
       const { takeWaCardChoice } = await import('./connectors/whatsapp/client.js');
       const { waClientFor } = await import('./connectors/whatsapp/config.js');
       let norm = normalizeWahaMessage(body.payload as import('./connectors/whatsapp/types.js').WahaMessagePayload, cfg.marketId, id, cfg.legacy ? null : cfg.id);
@@ -3198,7 +3225,10 @@ export async function buildServer(): Promise<FastifyInstance> {
           `SELECT m.text FROM messages m JOIN conversations c ON c.id = m.conversation_id
             WHERE c.livechat_chat_id = $1 AND c.state = 'open' AND m.role IN ('bot','agent') AND m.created_at > NOW() - interval '30 minutes'
             ORDER BY m.id DESC LIMIT 1`, [chatKey])).rows[0];
-        const pick = last ? pickNumbered(norm.text, numberedOptions(last.text)) : null;
+        const menu = /^JAVA(?:FX)?$/.test(cfg.marketCode) ? (await (await db()).query<{ text: string }>(
+          `SELECT m.text FROM messages m JOIN conversations c ON c.id = m.conversation_id
+            WHERE c.livechat_chat_id = $1 AND c.state = 'open' AND NOT c.ai_paused AND m.sent_via = 'whatsapp-menu' ORDER BY m.id DESC LIMIT 1`, [chatKey])).rows[0] : undefined;
+        const pick = pickNumbered(norm.text, digitOptions(last?.text ?? null, menu?.text ?? null));
         if (pick) norm = { ...norm, text: pick };
       }
       const client = waClientFor(cfg);
@@ -3286,6 +3316,16 @@ export async function startServer(): Promise<FastifyInstance> {
   setInterval(() => void refreshConcurrency(), 10_000).unref();
 
   const runIdleFollowups = async (): Promise<void> => {
+    try {
+      const { marketsWithChats } = await import('./admin/traffic.js');
+      const { runWaIdle } = await import('./connectors/whatsapp/wa-idle.js');
+      for (const mk of (await marketsWithChats()).filter((code) => /^JAVA(?:FX)?$/.test(code))) {
+        const r = await runWaIdle(mk);
+        if (r.nudged || r.closed) logger.info({ market: mk, ...r }, 'whatsapp idle nudge / close');
+      }
+    } catch (err) {
+      logger.warn({ err: String(err) }, 'whatsapp idle sweep failed');
+    }
     try {
       const conn = await db();
       const market = instanceMarket();

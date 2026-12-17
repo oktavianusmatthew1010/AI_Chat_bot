@@ -67,7 +67,8 @@ import { mtDemoLoginReply, readMtDemoLogin, supportsMtDemoScreenshot } from './s
 import { extractReceiptDetails, receiptDateTooOld, type ReceiptDetails } from './stages/receipt.js';
 import { sameReceipt, multiReceiptQuestion, MULTI_RECEIPT_ONE_ONLY, MULTI_RECEIPT_ASK_USERNAME, multiReceiptSummary, type BatchOutcome, isCompletedStatus, pickSiteHistoryRow, siteHistoryCompletedReply, DEP_HISTORY_COMPLETED_NOT_CREDITED_RE, depHistoryCompletedHandoffReply, WD_COMPLETED_SAID_RE, siteDepositTimedOut, historyShowsTimeoutDeposit, receiptShowsFailedNoDeduction, receiptShowsFailedPayment, saysMoneyDeducted, depFailedNoDeductionReply, asksIfDepositComesIn, DEP_COMES_IN_RECEIPT_ASK, DEP_SITE_TIMEOUT, depositReceiptAmount, matchDeposit, approvedScript, DEP_APPROVED_FALLBACK, withCreditedAt, RECEIPT_GUIDE_REMINDER, RECEIPT_GUIDE_SENT_RE, creditedOtherReceipt, reportsMultipleDeposits, MULTI_DEPOSIT_HANDOFF, qrNotShowing, QR_NOT_SHOWING_REPLY, statesManyDeposits, MANY_DEPOSITS_PROBE, isPendingDeposit, DEP_PENDING_FALLBACK, DEP_NO_REQUEST_FALLBACK, latestOpenDeposit, isTimeoutDeposit, depBoTimeoutReply, ticketLines, depQrTicketReply, isCantDeposit, CANT_DEPOSIT_SCREENSHOT_ASK, isBareMethodAnswer, isMethodQuestion, soundsLikeCantDeposit, receiptWallet, bankAppScreen, BANK_RECEIPT_HANDOFF, receiptGuideIntro, notReceiptIntro, nonReceiptScreen, DEP_RECEIPT_INVALID_INTRO, type ReceiptWallet, DEP_RECEIPT_REASK, DEP_USERNAME_REASK, depUsernameFoundSendReceipt, DEP_QR_REASK, dpNotCreditedFields, depNoRequestTicketReply, depQrAddedReply, depQrReaskWithTicket, depQrSkippedReply, depQrNotAQrReply, showsQrCode, depQrWrongImageReply, memberWallet, WALLET_WHICH_ASK, isWalletWhichAsk, DEPOSIT_MATCH_DAYS } from './stages/deposit-check.js';
 import { chooseHandoffGroup } from './routing.js';
-import { getAlertConfig, getConfig, runWithConfigMarket } from '../config/store.js';
+import { configMarketScope, getAlertConfig, getConfig, runWithConfigMarket } from '../config/store.js';
+import { asksForCs, asksToEndChat, CLOSE_HELD_TEXT, CS_WAITING_TEXT, isAllGood, isJavaMarket } from './stages/java-intents.js';
 import { asksForAgent, getChatButtonSettings } from '../lib/chat-buttons.js';
 import { notifySlowReply, sendAlert } from '../lib/alerts.js';
 import type { Member } from '../adapters/bo/types.js';
@@ -178,6 +179,10 @@ const WANTS_HUMAN_BASE_RE =
 const WANTS_HUMAN_SHORT_RE =
   /\bmakausap\s+(?:ko\s+)?(?:po\s+)?(?:ang\s+|ng\s+|sa\s+|yung\s+)?(?:isang\s+)?(?:tao|ahente|agent|live\s+agent|cs|customer\s+service)\b|\b(?:gusto|kailangan)\s+(?:ko\s+)?(?:po\s+)?(?:ng\s+)?(?:tao|ahente|live\s+agent)\b|\bpa-?connect\s+(?:po\s+)?(?:sa\s+)?(?:agent|tao|ahente)\b|\b(?:i\s+(?:want|need)|can\s+i\s+(?:have|get)|give\s+me)\s+(?:a\s+|an\s+)?(?:real\s+|live\s+|human\s+)?(?:agent|human|person)\b|^\s*(?:tao\s+po\b[\s,!.]*(?:please|pls)?[\s,!.]*(?:agent)?|(?:live\s+)?agent(?:\s+(?:po|please|pls))?)[\s!.?]*$/i;
 export const WANTS_HUMAN_RE = new RegExp(`${WANTS_HUMAN_BASE_RE.source}|${WANTS_HUMAN_SHORT_RE.source}`, 'i');
+/** WANTS_HUMAN_RE, plus the Indonesian requests for a JAVA chat (guard in stages/java-intents.ts). */
+function wantsHuman(text: string, market?: string): boolean {
+  return WANTS_HUMAN_RE.test(text) || (isJavaMarket(configMarketScope()?.own ?? market) && asksForCs(text));
+}
 
 // Final rung of the answer-ladder: the AI couldn't ground a specific answer even
 // after asking for detail. It replies honestly itself and offers a human option,
@@ -686,6 +691,7 @@ async function runPipelineTurn(input: PipelineInput): Promise<void | 'merged'> {
   )).rows[0];
   if (pausedRow?.ai_paused) {
     logger.info({ conv: conv.id }, 'conversation handed off to a human; AI skipping this turn');
+    await javaPausedTurn(conv.id, chatId, inbound).catch((err) => { logger.warn({ err: String(err), conv: conv.id }, 'JAVA paused-chat notice failed'); });
     return;
   }
   // A file-only message (e.g. a PDF, no text, no image) is stored above for the
@@ -731,7 +737,7 @@ async function runPipelineTurn(input: PipelineInput): Promise<void | 'merged'> {
     // A bare "live agent" skips the wait (FRT, owner 2026-10-18): it still
     // takes the reply lock and still carries anything already waiting in the
     // burst (then it is no longer bare, and 0a-human below lets it go the full way).
-    const bareHuman = WANTS_HUMAN_RE.test(inbound.text) && inbound.text.trim().length <= 40;
+    const bareHuman = wantsHuman(inbound.text, market) && inbound.text.trim().length <= 40;
     // A complete-looking message waits less (owner 2026-10-19, reply speed);
     // a fragment ("i want to", "withdraw") still waits the full window.
     // A bare "hi" / "hello po" too: nobody types a whole question within the
@@ -739,7 +745,7 @@ async function runPipelineTurn(input: PipelineInput): Promise<void | 'merged'> {
     const short = looksCompleteMessage(inbound.text) || (looksLikeGreeting(inbound.text) && isBareGreetingText(inbound.text));
     // Any "talk to a human" message goes at once (owner 2026-10-19: handoff
     // speed) — what follows reaches the agent anyway once the AI is paused.
-    const waitMs = bareHuman || WANTS_HUMAN_RE.test(inbound.text) ? 0 : short ? Math.min(mergeMs, env().MESSAGE_MERGE_COMPLETE_MS) : mergeMs;
+    const waitMs = bareHuman || wantsHuman(inbound.text, market) ? 0 : short ? Math.min(mergeMs, env().MESSAGE_MERGE_COMPLETE_MS) : mergeMs;
     const batch = await coalesceBurst(conv.id, inbound.text.trim(), waitMs, env().MESSAGE_MERGE_CAP_MS);
     if (!batch) return 'merged'; // a later message of this burst carries it
     merged = batch.texts.length > 1 ? { ...inbound, text: batch.texts.join('\n') } : inbound;
@@ -872,17 +878,28 @@ async function processInbound(ctx: {
 
   if ((filingCode === 'JAVA' || filingCode === 'JAVAFX') && !inbound.attachments?.length && !inbound.files?.length) {
     const text = (inbound.text ?? '').trim();
-    if (/^(?:(?:sudah|udah) cukup[, ]+)?(?:saya mau |tolong )?(?:(?:tutup|akhiri|selesai)(?:kan)? (?:chat|obrolan)|(?:end|close) (?:the )?chat)[.! ]*$/i.test(text)) {
-      await runCloseChat(conv.id, chatId);
+    if (asksToEndChat(text)) {
+      await runCloseChat(conv.id, chatId, true);
       return;
     }
-    if (/^(?:o[ck]e(?:y)?|ok(?:ay)?)[, ]+(?:sudah |udah )?aman[.! ]*$/i.test(text)) {
-      const last = (await (await db()).query<{ text: string }>(
-        "SELECT text FROM messages WHERE conversation_id = $1 AND role IN ('bot', 'agent') ORDER BY id DESC LIMIT 1", [conv.id])).rows[0];
-      if (last && Object.values(IDLE_RESUME_AI_TEXT).includes(last.text) && !(await isRiskFlaggedHandoff(conv.id))) {
-        await sendHumanShortcutCard(conv.id, chatId, true, await customerLiveSupportAvailable(conv.id));
-        return;
-      }
+    // "oke aman" — nothing left to answer (QA ADM-048 / ADMWA-019): the "anything
+    // else?" card, not a knowledge search that ends at CS. A bare "oke" counts
+    // only right after the Resume bot notice; elsewhere it may answer our question.
+    const last = (await (await db()).query<{ text: string }>(
+      "SELECT text FROM messages WHERE conversation_id = $1 AND role IN ('bot', 'agent') ORDER BY id DESC LIMIT 1", [conv.id])).rows[0];
+    const afterResume = !!last && Object.values(IDLE_RESUME_AI_TEXT).includes(last.text);
+    if (last && (isAllGood(text) || (afterResume && /^(?:o[ck]e?|okey|okay|baik|sip|siap|ya|iya)[.! ]*$/i.test(text))) && !(await riskAwaitsHuman(conv.id))) {
+      await sendHumanShortcutCard(conv.id, chatId, true);
+      return;
+    }
+    // "hubungi cs" / "saya mau terhubung dengan CS" (QA ADMWA-024, ADM-008) → hand
+    // off before any answer is looked up. Same limits as 0a-human below: short
+    // and clear of the regex risk check; anything longer takes the RISK GATE first.
+    if (text.length <= 40 && asksForCs(text) && !regexRiskCheck(market, [text], await getDisabledRiskCategories(market)).hit) {
+      const langC = await resolveReplyLang(conv.id, 'tl', text, await getLangSwitchThreshold(market));
+      await handoff(conv.id, chatId, filing?.group_id ?? defaultGroup, 'customer-requested-human', filingId, undefined, langC);
+      await emitMetric('pipeline.handed_off', filingId, { reason: 'customer-requested-human', fast: true });
+      return;
     }
   }
 
@@ -898,7 +915,7 @@ async function processInbound(ctx: {
         if (changed) {
           await conn.query('UPDATE conversations SET visitor_info = $2 WHERE id = $1', [conv.id, JSON.stringify(next)]);
           const lang = await currentReplyLang(conv.id);
-          await sendReply(conv.id, chatId, lang === 'id' ? 'Terima kasih. Apa yang bisa saya bantu?' : 'Thank you. How can I help?', false);
+          await sendReply(conv.id, chatId, lang === 'id' ? 'Terima kasih. Apa yang bisa saya bantu?' : 'Thank you. How can I help?', true);
           return;
         }
       }
@@ -2398,7 +2415,7 @@ async function processInbound(ctx: {
   const pendingUsernameReceipt = await getPendingUsernameReceipt(conv.id);
   // "live agent" while a slot is open goes to the explicit-human handoff below,
   // never to the slot's re-ask.
-  const wantsHumanNow = WANTS_HUMAN_RE.test(inbound.text || '');
+  const wantsHumanNow = wantsHuman(inbound.text || '', market);
 
   // 0a-ok. "Ok na po pla salamat po" / "nareceive ko na" — the member says the
   //        issue is sorted (ReqAI TKT-1083 / #155274: the deposit came in, the AI
@@ -5004,7 +5021,7 @@ async function processInbound(ctx: {
   // the four calls decided the wait). The RISK GATE still runs first and in
   // full: a hit goes to the risk path below, unchanged. Emotion is still
   // stored on the message when it finishes.
-  if (WANTS_HUMAN_RE.test(englishText) || WANTS_HUMAN_RE.test(inbound.text)) {
+  if (wantsHuman(englishText, market) || wantsHuman(inbound.text, market)) {
     const risk0 = await riskP;
     if (!(risk0.hit && risk0.category)) {
       void emotionP.then((e) => updateInboundMeta(conv.id, inbound.livechat_event_id, {
@@ -5288,7 +5305,7 @@ async function processInbound(ctx: {
   // 3c. Explicit "talk to a human" request → immediate handoff, before RAG
   // ever gets a chance to match it to unrelated template content (see
   // WANTS_HUMAN_RE's comment).
-  if (WANTS_HUMAN_RE.test(englishText) || WANTS_HUMAN_RE.test(inbound.text)) {
+  if (wantsHuman(englishText, market) || wantsHuman(inbound.text, market)) {
     await handoff(conv.id, chatId, defaultGroup, 'customer-requested-human', m.id, undefined, lang);
     await emitMetric('pipeline.handed_off', m.id, { reason: 'customer-requested-human' });
     return;
@@ -11458,6 +11475,7 @@ async function handoff(
     );
     const offText = KNOWLEDGE_GAP_REASONS.has(reason) ? NOT_FOUND_LIVE_OFF_TEXT : LIVE_SUPPORT_OFF_TEXT;
     await sendReply(convId, chatId, offText[lang] ?? offText.en!, false).catch(() => {});
+    if (KNOWLEDGE_GAP_REASONS.has(reason) && isJavaMarket(configMarketScope()?.own)) await sendHumanShortcutCard(convId, chatId, true, false);
     await emitMetric('pipeline.live_support_off', marketId, { reason });
     return;
   }
@@ -13455,7 +13473,7 @@ async function liveAgentButtonDue(convId: number, market: string): Promise<{ sho
     // Only on the turn the customer asked for a human (owner 2026-12-14).
     const last = (await (await db()).query<{ text: string | null }>(
       `SELECT text FROM messages WHERE conversation_id = $1 AND role = 'customer' ORDER BY id DESC LIMIT 1`, [convId])).rows[0]?.text ?? '';
-    const asked = asksForAgent(last) || WANTS_HUMAN_RE.test(last);
+    const asked = asksForAgent(last) || wantsHuman(last, market);
     return { show: asked, why: asked ? 'asked' : 'not_asked' };
   }
   if (mode !== 'smart') return { show: true, why: 'always' };
@@ -13547,6 +13565,7 @@ async function sendQueueConnected(convId: number, chatId: string, lang: string):
   lastNotifiedQueuePosition.delete(convId);
   const text = lang === 'tl'
     ? 'Kayo po ay nakakonekta na sa isang teammate — sandali lang po! 🙏'
+    : lang === 'id' ? 'Anda sudah terhubung dengan tim CS kami. Mohon tunggu sebentar. 🙏'
     : "You're now connected with a teammate — they'll be with you shortly! 🙏";
   // A web-widget chat (__sandbox__ key) has no LiveChat thread to send into —
   // outside a /chatbot/simulate request the real LiveChat client rejects it.
@@ -13940,21 +13959,54 @@ async function runTalkToHumanPostback(input: { market: string; chatId: string; p
 // chat a human is handling (ai_paused / assigned agent) or a risk-flagged one
 // — RISK GATE escalations must stay open for the human (CLAUDE.md). A stale
 // tap in either state is a silent no-op; the customer can still just type.
-async function runCloseChat(convId: number, chatId: string): Promise<void> {
+//
+// `typed` = the customer wrote "tutup chat" (JAVA, QA CLI-035 / ADM-047): the
+// same as the widget's ×, so it also closes a chat queued for / with a human.
+// A risk escalation stays open until a human has answered it after the
+// escalation, typed or not, and the customer is told so. Before that answer
+// counted, a chat once flagged could never be closed again, even after Resume bot.
+async function riskAwaitsHuman(convId: number): Promise<boolean> {
+  return (await (await db()).query(
+    `SELECT 1 FROM (SELECT created_at FROM handoff_audit WHERE conversation_id = $1 AND risk_category IS NOT NULL ORDER BY id DESC LIMIT 1) h
+      WHERE NOT EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = $1 AND m.role = 'agent' AND NOT COALESCE(m.auto_sent, FALSE) AND m.created_at >= h.created_at)`,
+    [convId])).rows.length > 0;
+}
+
+// A JAVA customer writing while the chat is with / queued for a human.
+async function javaPausedTurn(convId: number, chatId: string, inbound: NormalizedInbound): Promise<void> {
   const conn = await db();
-  const conv = (await conn.query<{ livechat_chat_id: string; ai_paused: boolean; assigned_agent_id: number | null; state: string; market_id: number }>(
-    `SELECT livechat_chat_id, ai_paused, assigned_agent_id, state, market_id FROM conversations WHERE id=$1`, [convId],
+  const c = (await conn.query<{ code: string; agent: number | null }>(
+    'SELECT m.code, c.assigned_agent_id agent FROM conversations c JOIN markets m ON m.id = c.market_id WHERE c.id = $1', [convId])).rows[0];
+  if (!c || !isJavaMarket(c.code)) return;
+  if (!inbound.files?.length && !inbound.attachments?.length && asksToEndChat(inbound.text)) { await runCloseChat(convId, chatId, true); return; }
+  if (c.agent !== null) return;
+  // Told once per wait, and only while nobody has answered since the hand-off.
+  const told = (await conn.query(
+    `SELECT 1 FROM messages m WHERE m.conversation_id = $1
+        AND m.created_at >= COALESCE((SELECT max(h.created_at) FROM handoff_audit h WHERE h.conversation_id = $1), '-infinity'::timestamptz)
+        AND (m.role = 'agent' OR (m.role = 'bot' AND m.text = ANY($2::text[]))) LIMIT 1`, [convId, Object.values(CS_WAITING_TEXT)])).rows.length > 0;
+  if (told) return;
+  const lang = await currentReplyLang(convId);
+  await sendReply(convId, chatId, CS_WAITING_TEXT[lang === 'en' ? 'en' : 'id'], false, undefined, undefined, true);
+}
+
+async function runCloseChat(convId: number, chatId: string, typed = false): Promise<void> {
+  const conn = await db();
+  const conv = (await conn.query<{ livechat_chat_id: string; ai_paused: boolean; assigned_agent_id: number | null; state: string; market_id: number; code: string }>(
+    `SELECT livechat_chat_id, ai_paused, assigned_agent_id, state, market_id, (SELECT code FROM markets WHERE id = market_id) code FROM conversations WHERE id=$1`, [convId],
   )).rows[0];
   if (!conv || conv.livechat_chat_id !== chatId) {
     logger.warn({ convId, chatId }, 'close-chat postback chat_id mismatch, ignoring');
     return;
   }
-  if (conv.state === 'closed' || conv.ai_paused || conv.assigned_agent_id !== null) return;
-  if (await isRiskFlaggedHandoff(convId)) {
-    logger.warn({ convId }, 'close-chat postback on a risk-flagged conversation, ignoring');
+  if (conv.state === 'closed' || (!typed && (conv.ai_paused || conv.assigned_agent_id !== null))) return;
+  const lang = await currentReplyLang(convId);
+  // Other markets keep their rule: once flagged, never closed from the card.
+  if (await (isJavaMarket(conv.code) ? riskAwaitsHuman(convId) : isRiskFlaggedHandoff(convId))) {
+    logger.warn({ convId, typed }, 'close request on a risk-flagged conversation no human has answered; kept open');
+    if (typed) await sendReply(convId, chatId, CLOSE_HELD_TEXT[lang === 'en' ? 'en' : 'id'], false, undefined, undefined, true);
     return;
   }
-  const lang = await currentReplyLang(convId);
   await sendReply(convId, chatId, CLOSE_CHAT_BYE_TEXT[lang] ?? CLOSE_CHAT_BYE_TEXT.en!, false, undefined, undefined, true);
   try {
     await liveChatClient().deactivateChat(chatId);
@@ -13963,7 +14015,8 @@ async function runCloseChat(convId: number, chatId: string): Promise<void> {
     logger.warn({ err: String(err), convId }, 'deactivate_chat failed');
   }
   await conn.query(`UPDATE conversations SET state = 'closed', close_reason = 'customer_button' WHERE id = $1 AND state <> 'closed'`, [convId]);
-  await emitMetric('pipeline.chat_closed', conv.market_id, { via: 'shortcut-button' });
+  if (conv.assigned_agent_id !== null) await runQueueDrainForAgent(conv.assigned_agent_id);
+  await emitMetric('pipeline.chat_closed', conv.market_id, { via: typed ? 'typed' : 'shortcut-button' });
   if (chatId.startsWith('wa:')) await (await import('../connectors/whatsapp/wa-survey.js')).startWaSurvey(convId);
 }
 
@@ -14091,6 +14144,21 @@ export async function waContactStep(chatKey: string, altPhone?: string): Promise
     const client = previous ? null : await waClientForChat(chatKey);
     altPhone = (await client?.phoneForLid(chatKey)) ?? undefined;
   }
+  // QA ADMWA-026 (JAVA): a returning customer keeps the details of their last
+  // chat on this number — shown to the agent, and not asked for again. What this
+  // chat already has (the customer's own answer or a CS edit) wins.
+  if (isJavaMarket(c.code)) {
+    const prev = (await conn.query<{ visitor: import('../connectors/whatsapp/contact-ask.js').WaVisitor | null; username: string | null }>(
+      `SELECT visitor_info visitor, member_username username FROM conversations
+        WHERE livechat_chat_id = $1 AND id < $2 AND (member_username IS NOT NULL OR visitor_info ?| ARRAY['name','email','accountNo'])
+        ORDER BY id DESC LIMIT 1`, [chatKey, c.id])).rows[0];
+    if (prev && !c.visitor?.carried) {
+      const old = prev.visitor ?? {};
+      const { mergeVisitor } = await import('../connectors/whatsapp/contact-ask.js');
+      c.visitor = { ...mergeVisitor(c.visitor, { name: old.name ?? null, email: old.email ?? null, accountNo: old.accountNo ?? null, phone: old.phone ?? null }).next, carried: true };
+      await conn.query('UPDATE conversations SET visitor_info = $2, member_username = COALESCE(member_username, $3) WHERE id = $1', [c.id, JSON.stringify(c.visitor), prev.username]);
+    }
+  }
   if (altPhone && !c.visitor?.phone) {
     c.visitor = { ...(c.visitor ?? {}), phone: altPhone };
     await conn.query('UPDATE conversations SET visitor_info = $2 WHERE id = $1', [c.id, JSON.stringify(c.visitor)]);
@@ -14137,6 +14205,6 @@ export async function waContactStep(chatKey: string, altPhone?: string): Promise
   const result = await liveChatClient().sendEvent({ chat_id: chatKey, event: { type: 'message', visibility: 'all', text } });
   clearWaCard(chatKey);
   await conn.query(
-    "INSERT INTO messages (conversation_id, livechat_event_id, role, text, sent_via, auto_sent) VALUES ($1, $2, 'bot', $3, 'whatsapp-menu', FALSE) ON CONFLICT (livechat_event_id) DO NOTHING",
+    "INSERT INTO messages (conversation_id, livechat_event_id, role, text, sent_via, auto_sent) VALUES ($1, $2, 'bot', $3, 'whatsapp-menu', TRUE) ON CONFLICT (livechat_event_id) DO NOTHING",
     [c.id, result.event_id, text]);
 }

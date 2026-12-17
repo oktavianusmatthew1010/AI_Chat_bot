@@ -25,6 +25,7 @@ import { db } from '../../db/pool.js';
 import { matchFaq, normalizeQuestion, type FaqMatch } from '../../retrieval/faq.js';
 import { runRiskGate } from './risk-gate.js';
 import { javaFaqQuestion, isCompetitionAppealPolicy } from './java-faq.js';
+import { isJavaMarket } from './java-intents.js';
 import { llm } from '../../llm/index.js';
 import { recordLlmCall } from '../../llm/budget.js';
 import { getConfig } from '../../config/store.js';
@@ -79,17 +80,40 @@ export async function tryFaqFastAnswer(opts: {
   const thr = await getConfig<number>(opts.market, 'faq_fast_threshold');
   const variant = javaFaqQuestion(opts.market, text);
   const rrfxHeading = rrfxFaqHeading(opts.market, opts.company, text);
-  const m = (rrfxHeading ? await matchRrfxFaq(opts.marketId, rrfxHeading) : null)
+  const threshold = typeof thr === 'number' && thr > 0 && thr <= 1 ? thr : FAQ_FAST_THRESHOLD;
+  let m = (rrfxHeading ? await matchRrfxFaq(opts.marketId, rrfxHeading) : null)
     ?? await matchFaq(opts.marketId, variant?.question ?? text, opts.conversationId);
-  if (!faqMatchIsConfident(m, typeof thr === 'number' && thr > 0 && thr <= 1 ? thr : FAQ_FAST_THRESHOLD)) return null;
+  // JAVA: an English question against an Indonesian FAQ sheet scores too low to
+  // match, and used to get "which competition do you mean?" (QA CLI-045). Match
+  // its Indonesian translation instead; the same threshold and lead apply.
+  let crossLang = false;
+  if (!variant && opts.replyLang === 'en' && isJavaMarket(opts.market) && !(m && m.entry.lang === 'en' && faqMatchIsConfident(m, threshold))) {
+    const tr = await llm().generate({
+      system: 'Translate the customer message into Indonesian. Keep names, numbers and product terms. Return only the translation.',
+      user: text,
+    });
+    await recordLlmCall({ conversationId: opts.conversationId, stage: 'faq_translate', model: tr.model, usage: tr.usage }).catch(() => {});
+    const q = tr.text?.trim();
+    m = q ? await matchFaq(opts.marketId, q, opts.conversationId) : null;
+    crossLang = m?.entry.lang === 'id';
+  }
+  if (!faqMatchIsConfident(m, threshold)) return null;
   if (variant && !m!.exact) return null;
   const target = variant?.lang ?? opts.replyLang;
-  if (!m!.entry.lang || (m!.entry.lang !== target && !variant)) return null;
+  if (!m!.entry.lang || (m!.entry.lang !== target && !variant && !crossLang)) return null;
   const risk = await runRiskGate({ market: opts.market, conversationId: opts.conversationId, rawText: text, englishText: text });
   // The exact policy question asks how appeals work. Keep the risk gate's
   // verdict for actual disputes and for all other categories.
   if (risk.hit && !(variant && isCompetitionAppealPolicy(variant.question) && risk.category?.id === 'dispute')) return null;
   let answer = m!.entry.answer;
+  if (variant?.all) {
+    const parts: string[] = [];
+    for (const question of variant.all) {
+      const part = await matchFaq(opts.marketId, question, opts.conversationId);
+      if (part?.exact) parts.push(`**${question.replace(/^Apa hadiah untuk /, 'Hadiah ').replace(/\?$/, '')}**\n${part.entry.answer}`);
+    }
+    if (parts.length > 1) answer = parts.join('\n\n');
+  }
   if (target === 'en' && m!.entry.lang === 'id') {
     const translated = await llm().generate({
       system: 'Translate the approved support answer into English. Preserve all facts, numbers, names, links and line breaks. Return only the translation.',

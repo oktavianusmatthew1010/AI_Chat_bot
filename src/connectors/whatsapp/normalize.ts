@@ -60,6 +60,18 @@ export const WA_MEDIA_PREFIX = 'waha-media:';
 /** A customer file that arrived but could not be downloaded (ADMWA-014) — shown to the agent, no bytes. */
 export const MEDIA_UNAVAILABLE_TYPE = 'media/unavailable';
 
+/**
+ * The options a bare digit picks from: the last bot message when it asks for a
+ * choice, else the Suggested Services menu of this chat (QA ADMWA-021: "2" after
+ * the contact question, or after an answer with numbered steps, was read as a
+ * new message and answered wrongly).
+ */
+export function digitOptions(last: string | null, menu: string | null): string[] {
+  const own = numberedOptions(last ?? '');
+  if (!menu || (own.length && /\?|pilih|balas|reply|choose/i.test(last!))) return own;
+  return numberedOptions(menu);
+}
+
 /** A WAHA `message` payload → the pipeline's inbound shape (null = nothing to answer). */
 /** numberId null = the legacy per-company number (old key / event id format). */
 export function normalizeWahaMessage(p: WahaMessagePayload, marketId: number, companyId: number, numberId: number | null = null): NormalizedInbound | null {

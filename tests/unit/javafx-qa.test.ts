@@ -80,7 +80,7 @@ describe('JAVA competition FAQ aliases', () => {
     expect(javaFaqQuestion('JAVA', 'Can I file an objection against the competition results?')).toEqual({
       question: 'Bisakah mengajukan keberatan atas hasil kompetisi?', lang: 'en',
     });
-    expect(javaFaqQuestion('JAVAFX', 'Hadiah kompetisi apa?')?.question).toBe('Apa hadiah untuk Top 3 Kompetisi Bulanan?');
+    expect(javaFaqQuestion('JAVAFX', 'Hadiah kompetisi apa?')?.all).toContain('Apa hadiah untuk Top 3 Kompetisi Bulanan?');
   });
 
   it('leaves a report of an actual dispute and other markets on normal routing', () => {

@@ -34,7 +34,9 @@ export interface SimulateResult {
   grounded: boolean;
   source: 'codary' | 'non';                   // did the grounding chunk come from Codary?
   reply: string;                              // the actual reply the customer would receive
-  paused?: boolean;                           // true when `reply` is a test-tool notice (ai_paused), not something the AI "said" — render as a neutral system note, not under the bot's own name/badge
+  paused?: boolean;
+  /** The chat is with (or queued for) a human after this turn, whether or not a notice was shown. */
+  withHuman?: boolean;                           // true when `reply` is a test-tool notice (ai_paused), not something the AI "said" — render as a neutral system note, not under the bot's own name/badge
   screenshots: SimulateScreenshot[] | null;   // real image bytes (as data URIs) the customer would get
   hits: Array<{ heading: string | null; source: string | null; category: string | null; score: number }>;
   visionDescription: string | null;           // what the AI's vision step read off an attached image, if any
@@ -341,11 +343,16 @@ export async function simulateReply(
     }
   }
 
+  // A real visitor (per-company page, API) never reads a console placeholder as
+  // an answer (JAVA QA ADM-047: "(no reply captured)"); a card-only turn has none either.
+  const placeholder = hideInternalNotes || humanShortcutTitle || (file && !text.trim() && !image) ? ''
+    : transferred ? '(handed off — a human agent takes over)' : '(no reply captured)';
   const { takeCatalogTurn } = await import('../commerce/catalog-intent.js');
   const catalog = takeCatalogTurn(convId);
   const { takeGameTurn } = await import('../campaigns/engine.js');
   const game = takeGameTurn(convId);
-  const ended = (await conn.query<{ s: string }>('SELECT state s FROM conversations WHERE id = $1', [convId])).rows[0]?.s !== 'open';
+  const after = (await conn.query<{ s: string; p: boolean }>("SELECT state s, (ai_paused AND state = 'open') p FROM conversations WHERE id = $1", [convId])).rows[0];
+  const ended = after?.s !== 'open';
   return {
     catalog,
     game,
@@ -372,8 +379,9 @@ export async function simulateReply(
     // 'merged': this message was folded into a later one of the same burst,
     // which carries the reply — nothing to show for this one.
     merged: pipelineStatus === 'merged',
-    reply: pipelineStatus === 'merged' ? '' : (reply || pausedNotice || (transferred ? '(handed off — a human agent takes over)' : file && !text.trim() && !image ? '' : '(no reply captured)')),
+    reply: pipelineStatus === 'merged' ? '' : (reply || pausedNotice || placeholder),
     paused: !!pausedNotice,
+    withHuman: !transferred && !!after?.p,
     screenshots,
     hits: [],
     visionDescription,

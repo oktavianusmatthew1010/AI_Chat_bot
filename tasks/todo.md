@@ -3789,3 +3789,12 @@ Verified: unit 232 files / 2368 tests; e2e ask-details-specific 4/4; tsc clean;
 real gpt-4o-mini: vague "is the bonus still active?" still asks, the #4516
 sub-question → detailMissing=false.
 Follow-up for the owner: fill RRFX1's knowledge base.
+
+## v1.46.8 — JAVA QA sheet V.2, Test Status = Fail (2026-12-17)
+- [x] Pipeline (JAVA only): Indonesian "hubungi CS" / "tutup chat" / "oke aman"; close after Resume bot; one notice while queued for CS; competition FAQ paraphrases + English questions on the Indonesian FAQ
+- [x] WhatsApp (JAVA only): idle nudge + auto-close + survey; digit → menu question; details carried to the next chat; CS reply from the phone pauses the AI
+- [x] Admin: Take over for owner / manager with live support off; reason shown for Auto-assign; own password change; edit name / email / account no.; Unsafe detection (password / OTP requests, profit promises)
+- [x] Widget: bare links clickable; no console placeholder to visitors or API clients (null)
+- [ ] Deploy: restart ai-cs-platform; build + restart ai-cs-admin (owner approval)
+- [ ] WAHA session of number #16 re-subscribed with `message.any` (owner approval) — needed for ADMWA-025
+- [ ] FAQ no. 44: "2 ? 24 jam" → "2 × 24 jam" (re-upload the sheet)
