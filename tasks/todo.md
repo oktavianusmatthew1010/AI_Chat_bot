@@ -3801,4 +3801,4 @@ Follow-up for the owner: fill RRFX1's knowledge base.
 
 ## v1.46.9 — JAVA: English questions recognised as English (2026-12-17)
 - [x] "Is KYC mandatory at registration?" was answered in Indonesian and skipped the FAQ: `asksInEnglish` (JAVA only); "I am done, please close the chat" closes the chat
-- [ ] Deploy: restart ai-cs-platform (owner approval), then repeat the live check
+- [x] Deploy: ai-cs-platform restarted (2026-12-17), live check repeated: both answers correct
