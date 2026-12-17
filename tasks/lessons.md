@@ -4516,3 +4516,7 @@ Rule: anything optional for the next human (summaries, notes, enrichment) runs A
 - **Pattern:** JAVA QA V.2: "hubungi cs", "oke tutup chat" and "oke aman" were answered by the LLM, because `WANTS_HUMAN_RE` only knows English and Tagalog and the close phrase only matched its bare form. The connected-to-CS notice had no Indonesian text either.
 - **Rule:** when a market with another language goes live, grep every phrase detector (`*_RE` in `src/pipeline/`) and every fixed text map for that language before its QA round. JAVA's are in `src/pipeline/stages/java-intents.ts`, with positive AND negative cases in `tests/unit/java-intents.test.ts`.
 - **Also:** an action that is refused must say why where the user looks. Auto-assign's reason was only rendered while supervising, so QA read it as "the button does nothing". A silent `return` in the pipeline reached customers as "(no reply captured)".
+
+## 2026-12-17 — L-273: check a language fix through the live chat, not only through the function
+- **Pattern:** v1.46.8 matched English questions to the Indonesian FAQ, and a direct check of the match passed. In the live chat "Is KYC mandatory at registration?" still failed: the step runs only when the reply language is `en`, and `readsAsEnglish` needs more than half of the words in its everyday list.
+- **Rule:** when a step depends on an earlier decision (language, route, brand), test it with the full chat turn, first message and mid-chat, using at least one sentence made of domain words.

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { asksForCs, asksToEndChat, isAllGood } from '../../src/pipeline/stages/java-intents.js';
+import { asksForCs, asksInEnglish, asksToEndChat, isAllGood } from '../../src/pipeline/stages/java-intents.js';
+import { localMarketReplyLang } from '../../src/pipeline/stages/market-lang.js';
 import { javaFaqQuestion } from '../../src/pipeline/stages/java-faq.js';
 import { digitOptions, pickNumbered } from '../../src/connectors/whatsapp/normalize.js';
 import { phoneReplyChat } from '../../src/connectors/whatsapp/phone-reply.js';
@@ -10,10 +11,15 @@ describe('JAVA: asking for CS', () => {
   test.each(['saya tidak mau CS', 'jam berapa CS buka?', 'berapa nomor CS?', 'bagaimana cara menghubungi CS?', 'berapa biaya admin', 'kemarin sudah hubungi CS', 'mau jadi agen', 'cara daftar kompetisi'])('not: %s', (t) => expect(asksForCs(t)).toBe(false));
 });
 describe('JAVA: closing the chat', () => {
-  test.each(['tutup chat', 'oke tutup chat', 'sudah tutup chat', 'sudah cukup, saya mau selesai chat', 'saya mau tutup chat', 'akhiri obrolan', 'Tidak, tutup chat', 'end chat', 'I want to end the chat', 'chat selesai', 'terima kasih, tolong tutup chatnya ya'])('%s', (t) => expect(asksToEndChat(t)).toBe(true));
+  test.each(['tutup chat', 'oke tutup chat', 'sudah tutup chat', 'sudah cukup, saya mau selesai chat', 'saya mau tutup chat', 'akhiri obrolan', 'Tidak, tutup chat', 'end chat', 'I want to end the chat', 'chat selesai', 'I am done, please close the chat', "That's all, close the chat", 'terima kasih, tolong tutup chatnya ya'])('%s', (t) => expect(asksToEndChat(t)).toBe(true));
   test.each(['cara tutup chat?', 'jangan tutup chat', 'tutup chat, tapi deposit saya belum masuk', 'cara tutup akun', 'kenapa chat selesai', 'selesai'])('not: %s', (t) => expect(asksToEndChat(t)).toBe(false));
   test.each(['oke aman', 'ok sudah jelas', 'baik, saya paham', 'aman kak'])('all good: %s', (t) => expect(isAllGood(t)).toBe(true));
   test.each(['oke', 'ya', 'apakah dana saya aman?', 'akun saya tidak aman', 'belum jelas'])('not all good: %s', (t) => expect(isAllGood(t)).toBe(false));
+});
+describe('JAVA: language of an English question', () => {
+  const lang = (text: string) => localMarketReplyLang({ text, local: 'id', cur: 'id', req: null, neutral: false, detected: 'en', readsAsEnglish: asksInEnglish });
+  test.each(['Is KYC mandatory at registration?', 'Which platforms are supported?', 'Hello, does the competition charge taxes?'])('en: %s', (t) => expect(lang(t)).toBe('en'));
+  test.each(['how to daftar akun', 'Apakah KYC wajib?', 'withdrawal gagal terus', 'hadiah kompetisi'])('id: %s', (t) => expect(lang(t)).toBe('id'));
 });
 describe('JAVA: competition FAQ paraphrases', () => {
   test.each([

@@ -68,7 +68,7 @@ import { extractReceiptDetails, receiptDateTooOld, type ReceiptDetails } from '.
 import { sameReceipt, multiReceiptQuestion, MULTI_RECEIPT_ONE_ONLY, MULTI_RECEIPT_ASK_USERNAME, multiReceiptSummary, type BatchOutcome, isCompletedStatus, pickSiteHistoryRow, siteHistoryCompletedReply, DEP_HISTORY_COMPLETED_NOT_CREDITED_RE, depHistoryCompletedHandoffReply, WD_COMPLETED_SAID_RE, siteDepositTimedOut, historyShowsTimeoutDeposit, receiptShowsFailedNoDeduction, receiptShowsFailedPayment, saysMoneyDeducted, depFailedNoDeductionReply, asksIfDepositComesIn, DEP_COMES_IN_RECEIPT_ASK, DEP_SITE_TIMEOUT, depositReceiptAmount, matchDeposit, approvedScript, DEP_APPROVED_FALLBACK, withCreditedAt, RECEIPT_GUIDE_REMINDER, RECEIPT_GUIDE_SENT_RE, creditedOtherReceipt, reportsMultipleDeposits, MULTI_DEPOSIT_HANDOFF, qrNotShowing, QR_NOT_SHOWING_REPLY, statesManyDeposits, MANY_DEPOSITS_PROBE, isPendingDeposit, DEP_PENDING_FALLBACK, DEP_NO_REQUEST_FALLBACK, latestOpenDeposit, isTimeoutDeposit, depBoTimeoutReply, ticketLines, depQrTicketReply, isCantDeposit, CANT_DEPOSIT_SCREENSHOT_ASK, isBareMethodAnswer, isMethodQuestion, soundsLikeCantDeposit, receiptWallet, bankAppScreen, BANK_RECEIPT_HANDOFF, receiptGuideIntro, notReceiptIntro, nonReceiptScreen, DEP_RECEIPT_INVALID_INTRO, type ReceiptWallet, DEP_RECEIPT_REASK, DEP_USERNAME_REASK, depUsernameFoundSendReceipt, DEP_QR_REASK, dpNotCreditedFields, depNoRequestTicketReply, depQrAddedReply, depQrReaskWithTicket, depQrSkippedReply, depQrNotAQrReply, showsQrCode, depQrWrongImageReply, memberWallet, WALLET_WHICH_ASK, isWalletWhichAsk, DEPOSIT_MATCH_DAYS } from './stages/deposit-check.js';
 import { chooseHandoffGroup } from './routing.js';
 import { configMarketScope, getAlertConfig, getConfig, runWithConfigMarket } from '../config/store.js';
-import { asksForCs, asksToEndChat, CLOSE_HELD_TEXT, CS_WAITING_TEXT, isAllGood, isJavaMarket } from './stages/java-intents.js';
+import { asksForCs, asksInEnglish, asksToEndChat, CLOSE_HELD_TEXT, CS_WAITING_TEXT, isAllGood, isJavaMarket } from './stages/java-intents.js';
 import { asksForAgent, getChatButtonSettings } from '../lib/chat-buttons.js';
 import { notifySlowReply, sendAlert } from '../lib/alerts.js';
 import type { Member } from '../adapters/bo/types.js';
@@ -446,7 +446,8 @@ async function resolveReplyLang(
   //      markers win 'tl'; else an unambiguous English message wins 'en';
   //      else fall back to the upstream detector, defaulting Taglish.
   const convRow =
-    (await conn.query<{ reply_lang: string; identity_status: string | null }>('SELECT reply_lang, identity_status FROM conversations WHERE id = $1', [conversationId]))
+    (await conn.query<{ reply_lang: string; identity_status: string | null; market_code: string | null }>(
+      'SELECT reply_lang, identity_status, (SELECT code FROM markets WHERE id = market_id) AS market_code FROM conversations WHERE id = $1', [conversationId]))
       .rows[0];
   const cur = convRow?.reply_lang ?? 'tl';
   // The vision stage folds "[Image the customer sent: …]" (always English)
@@ -495,7 +496,8 @@ async function resolveReplyLang(
   if (local !== 'tl') {
     // Owner 2026-11-23: "customer chat Indonesia → jawab Indonesia, English →
     // English". An English market answers in English, always (owner 2026-12-05).
-    final = localMarketReplyLang({ text: rawText, local, cur: convRow?.reply_lang ?? null, req, detected, readsAsEnglish,
+    final = localMarketReplyLang({ text: rawText, local, cur: convRow?.reply_lang ?? null, req, detected,
+      readsAsEnglish: (t) => readsAsEnglish(t) || (isJavaMarket(convRow?.market_code) && asksInEnglish(t)),
       neutral: isOnlyAffirmation(rawText) || looksLikeIdentifierToken(rawText) || answersIdAsk || oneWordMidChat || usernameLine || !/\p{L}{2,}/u.test(rawText) });
   } else if (req) {
     final = req;

@@ -18,7 +18,7 @@ const norm = (s: string): string => s.toLowerCase().normalize('NFKC').replace(/[
 
 export const isJavaMarket = (code: string | null | undefined): boolean => /^JAVA(?:FX)?$/i.test(code ?? '');
 
-const POLITE = String.raw`(?:o[ck]e?|okey|okay|ok|baik|baiklah|sip|siap|sudah|udah|dah|cukup|tidak|nggak|gak|no|ya|yes|terima kasih|terimakasih|makasih|thanks|thank you|kak|min|halo)`;
+const POLITE = String.raw`(?:o[ck]e?|okey|okay|ok|baik|baiklah|sip|siap|sudah|udah|dah|cukup|tidak|nggak|gak|no|ya|yes|terima kasih|terimakasih|makasih|thanks|thank you|(?:i am|i m|im|we are|we re|all) done|that s all|that is all|kak|min|halo)`;
 const WISH = String.raw`(?:(?:saya|aku|i)\s+)?(?:(?:mau|ingin|minta|tolong|mohon|boleh|silakan|bisa|please|want to|would like to)\s+)*(?:di\s*)?`;
 const CHAT = String.raw`(?:live\s*)?(?:chat|chatnya|obrolan|obrolannya|percakapan|percakapannya|sesi|sesi chat)(?:\s+ini)?`;
 const TAIL = String.raw`(?:\s+(?:ya|dong|deh|aja|saja|sekarang|kak|min|please|now|terima kasih|terimakasih|makasih|thanks))*`;
@@ -29,6 +29,17 @@ export function asksToEndChat(text: string | null | undefined): boolean {
   const t = norm(text ?? '');
   return !!t && t.length <= 90 && CLOSE_RE.test(t);
 }
+
+// JAVA: readsAsEnglish() needs more than half of the words in its everyday word
+// list, so "Is KYC mandatory at registration?" was answered in Indonesian and
+// never matched the FAQ (live check after v1.46.8).
+// GUARD — fires on an English question / auxiliary opener with 3+ words.
+// Protects: an English question answered in Indonesian. The caller checks
+// Indonesian words FIRST, so "how to daftar akun" stays Indonesian.
+// False trigger: none known (no Indonesian sentence opens with these words).
+// Bypass: the customer writes one Indonesian sentence.
+const EN_QUESTION_RE = /^\s*(?:(?:hi|hello|hey|ok|okay|so|and|but|please)[\s,!.]+)*(?:is|are|was|were|do|does|did|can|could|may|should|would|will|has|have|what|whats|what's|when|where|which|who|why|how)\s+\S+\s+\S+/i;
+export const asksInEnglish = (text: string | null | undefined): boolean => EN_QUESTION_RE.test(text ?? '');
 
 const STAFF = String.raw`(?:cs|csnya|customer\s*(?:service|care|support)|live\s*(?:agent|chat|support)|agent|agen|operator|admin|adminnya|manusia|petugas|staff?|orang\s+(?:asli|beneran|langsung))`;
 const REACH = String.raw`(?:hubungi|hubungin|menghubungi|hubungkan|hubungin|dihubungkan|dihubungi|terhubung|sambungkan|sambungin|disambungkan|tersambung|alihkan|dialihkan|bicara|berbicara|ngomong|ngobrol|chat|chatting|minta|panggil|panggilkan|butuh|perlu|mau|ingin|pengen)`;

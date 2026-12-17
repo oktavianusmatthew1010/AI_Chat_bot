@@ -3795,6 +3795,10 @@ Follow-up for the owner: fill RRFX1's knowledge base.
 - [x] WhatsApp (JAVA only): idle nudge + auto-close + survey; digit → menu question; details carried to the next chat; CS reply from the phone pauses the AI
 - [x] Admin: Take over for owner / manager with live support off; reason shown for Auto-assign; own password change; edit name / email / account no.; Unsafe detection (password / OTP requests, profit promises)
 - [x] Widget: bare links clickable; no console placeholder to visitors or API clients (null)
-- [ ] Deploy: restart ai-cs-platform; build + restart ai-cs-admin (owner approval)
+- [x] Deploy: ai-cs-platform restarted, ai-cs-admin built + restarted (2026-12-17); live JAVA web chat checked
 - [ ] WAHA session of number #16 re-subscribed with `message.any` (owner approval) — needed for ADMWA-025
 - [ ] FAQ no. 44: "2 ? 24 jam" → "2 × 24 jam" (re-upload the sheet)
+
+## v1.46.9 — JAVA: English questions recognised as English (2026-12-17)
+- [x] "Is KYC mandatory at registration?" was answered in Indonesian and skipped the FAQ: `asksInEnglish` (JAVA only); "I am done, please close the chat" closes the chat
+- [ ] Deploy: restart ai-cs-platform (owner approval), then repeat the live check
